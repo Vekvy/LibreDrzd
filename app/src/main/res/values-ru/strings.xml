@@ -1,4 +1,53 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="back">Назад</string>
 
+    <string name="diary">Дневник</string>
+    <string name="diaryDescription">Оценки и домашнее задание</string>
+    <string name="diaryAction">Перейти в дневник</string>
+
+    <string name="schedule">Расписание</string>
+    <string name="scheduleDescription">Расписание уроков</string>
+    <string name="scheduleAction">Перейти к расписанию</string>
+
+    <string name="mail">Почта</string>
+    <string name="mailDescription">Получайте и отправляйте письма</string>
+    <string name="mailAction">Войти в почту</string>
+
+    <string name="monday">Понедельник</string>
+    <string name="tuesday">Вторник</string>
+    <string name="wednesday">Среда</string>
+    <string name="thursday">Четверг</string>
+    <string name="friday">Пятница</string>
+    <string name="saturday">Суббота</string>
+    <string name="sunday">Воскресенье</string>
+    <string name="today">Сегодня</string>
+
+    <string name="subject_algebra">Алгебра</string>
+    <string name="subject_english">Английский язык</string>
+    <string name="subject_biology">Биология</string>
+    <string name="subject_probability_statistics">Вероятность и статистика</string>
+    <string name="subject_geography">География</string>
+    <string name="subject_geometry">Геометрия</string>
+    <string name="subject_history">История</string>
+    <string name="subject_computer_science">Информатика и ИКТ</string>
+    <string name="subject_computer_science_short">Информатика</string>
+    <string name="subject_literature">Литература</string>
+    <string name="subject_mathematics">Математика</string>
+    <string name="subject_music">Музыка</string>
+    <string name="subject_social_studies">Обществознание</string>
+    <string name="subject_life_safety_security">Основы безопасности и защиты родины</string>
+    <string name="subject_life_safety_security_short">ОБЗР</string>
+    <string name="subject_russian">Русский язык</string>
+    <string name="subject_labor">Труд</string>
+    <string name="subject_physics">Физика</string>
+    <string name="subject_physical_education">Физкультура</string>
+    <string name="subject_chemistry">Химия</string>
+
+    <string name="classroom">%1$s кабинет</string>
+
+    <string name="lesson">Урок</string>
+    <string name="subject">Предмет</string>
+    <string name="assignment">Задание</string>
+    <string name="grade">Оценка</string>
 </resources>

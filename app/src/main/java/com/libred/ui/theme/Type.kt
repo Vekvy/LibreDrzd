@@ -9,9 +9,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.libred.R
 
-private fun googleSansFlex(
+fun googleSansFlex(
     round: Float,
     weight: Int,
+    width: Float = 100f,
 ): FontFamily =
     FontFamily(
         Font(
@@ -21,6 +22,7 @@ private fun googleSansFlex(
                 FontVariation.Settings(
                     FontVariation.Setting("ROND", round),
                     FontVariation.weight(weight),
+                    FontVariation.width(width),
                 ),
         ),
     )
