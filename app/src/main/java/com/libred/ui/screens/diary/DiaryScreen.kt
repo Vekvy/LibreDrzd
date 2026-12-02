@@ -23,13 +23,13 @@ import com.libred.ui.components.DaySection
 import com.libred.ui.screens.diary.DiaryTestJson.Companion.diary
 
 @Composable
-fun DiaryScreen() {
+fun DiaryScreen(onBackClick: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
                 navigationIcon = {
                     FilledIconButton(
-                        onClick = {},
+                        onClick = { onBackClick() },
                         modifier = Modifier.padding(start = 16.dp),
                         colors =
                             IconButtonColors(

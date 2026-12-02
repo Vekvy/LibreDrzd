@@ -57,8 +57,8 @@ fun HomeScreen(
                     modifier = Modifier.width(cardWidth),
                     icon = R.drawable.book_ribbon_fill,
                     title = R.string.diary,
-                    description = R.string.diaryDescription,
-                    actionDescription = R.string.diaryAction,
+                    description = R.string.diary_description,
+                    actionDescription = R.string.diary_action,
                     onClick = onDiaryClick,
                 )
 
@@ -66,8 +66,8 @@ fun HomeScreen(
                     modifier = Modifier.width(cardWidth),
                     icon = R.drawable.calendar_month_fill,
                     title = R.string.schedule,
-                    description = R.string.scheduleDescription,
-                    actionDescription = R.string.scheduleAction,
+                    description = R.string.schedule_description,
+                    actionDescription = R.string.schedule_action,
                     onClick = onScheduleClick,
                 )
 
@@ -75,8 +75,8 @@ fun HomeScreen(
                     modifier = Modifier.width(cardWidth),
                     icon = R.drawable.stacked_email_fill,
                     title = R.string.mail,
-                    description = R.string.mailDescription,
-                    actionDescription = R.string.mailAction,
+                    description = R.string.mail_description,
+                    actionDescription = R.string.mail_action,
                     onClick = onMailClick,
                 )
             }
