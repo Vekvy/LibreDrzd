@@ -1,9 +1,10 @@
-
 package com.libred.data.network
 
+import com.libred.data.network.ApiConfig.BASE_URL
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.android.Android
 import io.ktor.client.plugins.DefaultRequest
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.cookies.AcceptAllCookiesStorage
 import io.ktor.client.plugins.cookies.HttpCookies
@@ -12,23 +13,32 @@ import io.ktor.http.HttpHeaders
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 
-fun createSchoolHttpClient(): HttpClient =
+fun createApiHttpClient(): HttpClient =
     HttpClient(Android) {
+        expectSuccess = true
+
         install(DefaultRequest) {
             header("X-Requested-With", "XMLHttpRequest")
-            header(HttpHeaders.Origin, "http://drzd.ru")
-            header(HttpHeaders.Referrer, "http://drzd.ru/")
+            header(HttpHeaders.Origin, BASE_URL)
+            header(HttpHeaders.Referrer, "$BASE_URL/")
         }
 
         install(ContentNegotiation) {
             json(
                 Json {
                     ignoreUnknownKeys = true
+                    coerceInputValues = true
                 },
             )
         }
 
         install(HttpCookies) {
             storage = AcceptAllCookiesStorage()
+        }
+
+        install(HttpTimeout) {
+            requestTimeoutMillis = 30_000
+            connectTimeoutMillis = 15_000
+            socketTimeoutMillis = 30_000
         }
     }

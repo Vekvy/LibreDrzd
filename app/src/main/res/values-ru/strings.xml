@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="back">Назад</string>
+    <string name="retry">Повторить</string>
 
     <string name="enter_your_credentials">Введите ваши учётные данные</string>
     <string name="username">Имя пользователя</string>
@@ -10,6 +11,10 @@
     <string name="diary">Дневник</string>
     <string name="diary_description">Оценки и домашнее задание</string>
     <string name="diary_action">Перейти в дневник</string>
+    <string name="diary_empty">На этой неделе уроков нет</string>
+    <string name="diary_load_error">Не удалось загрузить дневник</string>
+    <string name="past_mandatory">Просроченные задания</string>
+    <string name="attachment">Вложение: %1$s</string>
 
     <string name="schedule">Расписание</string>
     <string name="schedule_description">Расписание уроков</string>
@@ -35,13 +40,11 @@
     <string name="subject_geography">География</string>
     <string name="subject_geometry">Геометрия</string>
     <string name="subject_history">История</string>
-    <string name="subject_computer_science">Информатика и ИКТ</string>
     <string name="subject_computer_science_short">Информатика</string>
     <string name="subject_literature">Литература</string>
     <string name="subject_mathematics">Математика</string>
     <string name="subject_music">Музыка</string>
     <string name="subject_social_studies">Обществознание</string>
-    <string name="subject_life_safety_security">Основы безопасности и защиты родины</string>
     <string name="subject_life_safety_security_short">ОБЗР</string>
     <string name="subject_russian">Русский язык</string>
     <string name="subject_labor">Труд</string>

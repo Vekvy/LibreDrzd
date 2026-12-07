@@ -1,27 +1,24 @@
-
 package com.libred.data.network
 
+import com.libred.data.model.auth.DiaryPageContext
+import com.libred.data.model.auth.LoginResponse
+import com.libred.data.model.school.SchoolSelection
+import com.libred.data.network.ApiConfig.BASE_API_URL
+import com.libred.data.network.ApiConfig.DIARY_PAGE_URL
+import com.libred.data.network.ApiConfig.MAIN_PAGE_URL
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.forms.submitForm
+import io.ktor.client.request.header
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
 import io.ktor.http.Parameters
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-private const val BASE_URL = "http://drzd.ru/webapi"
-
 class AuthApi(
     private val client: HttpClient,
 ) {
-    companion object {
-        private const val CID = ""
-        private const val SID = ""
-        private const val PID = ""
-        private const val CN = ""
-        private const val SFT = ""
-        private const val SCID = ""
-    }
-
     data class LoginData(
         val salt: String,
         val lt: String,
@@ -32,7 +29,7 @@ class AuthApi(
         val response: JsonObject =
             client
                 .submitForm(
-                    url = "$BASE_URL/auth/getdata",
+                    url = "$BASE_API_URL/auth/getdata",
                 ).body()
 
         return LoginData(
@@ -46,7 +43,8 @@ class AuthApi(
         username: String,
         password: String,
         loginData: LoginData,
-    ): JsonObject {
+        school: SchoolSelection,
+    ): LoginResponse {
         val hashes =
             PasswordHasher.hash(
                 password = password,
@@ -56,12 +54,12 @@ class AuthApi(
         val formParameters =
             Parameters.build {
                 append("LoginType", "1")
-                append("cid", CID)
-                append("sid", SID)
-                append("pid", PID)
-                append("cn", CN)
-                append("sft", SFT)
-                append("scid", SCID)
+                append("cid", school.cid.toString())
+                append("sid", school.sid.toString())
+                append("pid", school.pid.toString())
+                append("cn", school.cn.toString())
+                append("sft", school.sft.toString())
+                append("scid", school.scid.toString())
                 append("UN", username)
                 append("PW", hashes.pw)
                 append("lt", loginData.lt)
@@ -71,8 +69,34 @@ class AuthApi(
 
         return client
             .submitForm(
-                url = "$BASE_URL/login",
+                url = "$BASE_API_URL/login",
                 formParameters = formParameters,
             ).body()
+    }
+
+    suspend fun openMainPage(at: String) {
+        client
+            .submitForm(
+                url = MAIN_PAGE_URL,
+                formParameters = Parameters.build {
+                    append("at", at)
+                },
+            ).bodyAsText()
+    }
+
+    suspend fun openDiaryPage(at: String): DiaryPageContext {
+        val html =
+            client
+                .submitForm(
+                    url = DIARY_PAGE_URL,
+                    formParameters = Parameters.build {
+                        append("at", at)
+                        append("VER", System.currentTimeMillis().toString())
+                    },
+                ) {
+                    header(HttpHeaders.Referrer, MAIN_PAGE_URL)
+                }.bodyAsText()
+
+        return DiaryPageParser.parse(html)
     }
 }

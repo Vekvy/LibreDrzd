@@ -1,9 +1,9 @@
 package com.libred.ui.screens.login
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.libred.data.repository.AuthRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -23,26 +23,29 @@ class LoginViewModel(
         val username = state.username.text.toString()
         val password = state.password.text.toString()
 
+        _uiState.update {
+            it.copy(
+                isLoading = true,
+                errorMessage = null,
+            )
+        }
+
         viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    isLoading = true,
-                    errorMessage = null,
-                )
-            }
-
             try {
-                val response =
-                    authRepository.login(
-                        username = username,
-                        password = password,
-                    )
+                authRepository.login(
+                    username = username,
+                    password = password,
+                )
 
-                Log.d("LoginViewModel", "login: $response")
+                _uiState.update {
+                    it.copy(isLoggedIn = true)
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
-                        errorMessage = e.message ?: "Auth error",
+                        errorMessage = e.message ?: "Authentication failed",
                     )
                 }
             } finally {

@@ -20,6 +20,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -28,17 +29,25 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.libred.R
+import com.libred.data.model.diary.DiaryAttachment
 import com.libred.data.model.diary.Lesson
 import com.libred.data.model.diary.WeekDay
 import com.libred.ui.theme.googleSansFlex
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun DaySection(day: WeekDay) {
-    val date = LocalDateTime.parse(day.date).toLocalDate()
+fun DaySection(
+    day: WeekDay,
+    attachments: Map<Int, List<DiaryAttachment>> = emptyMap(),
+) {
+    val date =
+        remember(day.date) {
+            runCatching {
+                LocalDate.parse(day.date.take(10))
+            }.getOrNull()
+        }
     val isToday = date == LocalDate.now()
 
     Column(
@@ -52,7 +61,7 @@ fun DaySection(day: WeekDay) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = date.format(DateTimeFormatter.ofPattern("dd.MM")),
+                    text = date?.format(DateTimeFormatter.ofPattern("dd.MM")) ?: day.date.take(10),
                     style =
                         MaterialTheme.typography.titleLarge.copy(
                             fontFamily = googleSansFlex(100f, 800, 115f),
@@ -72,11 +81,13 @@ fun DaySection(day: WeekDay) {
                 }
             }
 
-            Text(
-                text = getDayName(date.dayOfWeek),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (date != null) {
+                Text(
+                    text = getDayName(date.dayOfWeek),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
 
         Card(
@@ -132,7 +143,10 @@ fun DaySection(day: WeekDay) {
                         )
 
                         day.lessons.forEachIndexed { index, lesson ->
-                            LessonItem(lesson)
+                            LessonItem(
+                                lesson = lesson,
+                                attachments = attachments,
+                            )
 
                             if (index != day.lessons.lastIndex) {
                                 HorizontalDivider(
@@ -170,7 +184,10 @@ private fun TableCell(
 }
 
 @Composable
-fun LessonItem(lesson: Lesson) {
+private fun LessonItem(
+    lesson: Lesson,
+    attachments: Map<Int, List<DiaryAttachment>> = emptyMap(),
+) {
     Row(
         modifier =
             Modifier
@@ -207,11 +224,13 @@ fun LessonItem(lesson: Lesson) {
                         ?: lesson.subjectName,
             )
 
-            Text(
-                text = stringResource(R.string.classroom, lesson.room),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (lesson.room.isNotBlank()) {
+                Text(
+                    text = stringResource(R.string.classroom, lesson.room),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
 
         Column(
@@ -223,6 +242,23 @@ fun LessonItem(lesson: Lesson) {
                 .forEach { assignment ->
                     AssignmentText(text = assignment.assignmentName)
                 }
+
+            val attachmentNames =
+                lesson.assignments
+                    .flatMap { assignment -> attachments[assignment.id].orEmpty() }
+                    .map { attachment -> attachment.originalFileName ?: attachment.name }
+                    .filter { name -> name.isNotBlank() }
+                    .distinct()
+
+            if (attachmentNames.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.attachment, attachmentNames.joinToString()),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
 
         FlowRow(
@@ -285,7 +321,7 @@ private fun getDayName(day: DayOfWeek): String =
     )
 
 @StringRes
-fun getSubjectStringRes(subjectName: String): Int? =
+private fun getSubjectStringRes(subjectName: String): Int? =
     when (subjectName.trim().lowercase()) {
         "алгебра" -> {
             R.string.subject_algebra
@@ -316,7 +352,7 @@ fun getSubjectStringRes(subjectName: String): Int? =
         }
 
         "информатика и икт" -> {
-            R.string.subject_computer_science_short // R.string.subject_computer_science
+            R.string.subject_computer_science_short
         }
 
         "литература" -> {
@@ -336,7 +372,7 @@ fun getSubjectStringRes(subjectName: String): Int? =
         }
 
         "основы безопасности и защиты родины" -> {
-            R.string.subject_life_safety_security_short // R.string.subject_homeland_security
+            R.string.subject_life_safety_security_short
         }
 
         "русский язык" -> {

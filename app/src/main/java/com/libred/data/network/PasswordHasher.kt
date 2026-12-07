@@ -1,6 +1,7 @@
 package com.libred.data.network
 
 import java.security.MessageDigest
+import java.util.Locale
 
 data class PasswordHashes(
     val passHash: String,
@@ -34,7 +35,7 @@ object PasswordHasher {
         val digest = MessageDigest.getInstance("MD5").digest(bytes)
 
         return digest.joinToString("") {
-            "%02x".format(it.toInt() and 0xff)
+            "%02x".format(Locale.ROOT, it.toInt() and 0xff)
         }
     }
 

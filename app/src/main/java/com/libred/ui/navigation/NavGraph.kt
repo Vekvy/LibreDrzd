@@ -1,6 +1,7 @@
 package com.libred.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -8,26 +9,46 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.libred.data.network.AuthApi
-import com.libred.data.network.createSchoolHttpClient
-import com.libred.data.repository.AuthRepository
+import com.libred.ui.AppViewModel
 import com.libred.ui.screens.diary.DiaryScreen
+import com.libred.ui.screens.diary.DiaryViewModel
+import com.libred.ui.screens.diary.DiaryViewModelFactory
 import com.libred.ui.screens.home.HomeScreen
 import com.libred.ui.screens.login.LoginScreen
 import com.libred.ui.screens.login.LoginViewModel
 import com.libred.ui.screens.login.LoginViewModelFactory
+import kotlinx.coroutines.flow.collect
 
 @Composable
 fun AppNavGraph() {
     val navController = rememberNavController()
 
-    val httpClient = remember { createSchoolHttpClient() }
-    val authApi = remember { AuthApi(httpClient) }
-    val authRepository = remember { AuthRepository(authApi) }
+    val appViewModel: AppViewModel = viewModel()
+    val container = appViewModel.container
+
     val loginFactory =
         remember {
-            LoginViewModelFactory(authRepository)
+            LoginViewModelFactory(container.authRepository)
         }
+
+    val diaryFactory =
+        remember {
+            DiaryViewModelFactory(container.diaryRepository)
+        }
+
+    LaunchedEffect(container.authRepository) {
+        container.authRepository.sessionExpired.collect { expired ->
+            if (expired) {
+                navController.navigate(Screen.Login) {
+                    popUpTo(Screen.Home) {
+                        inclusive = true
+                    }
+                    launchSingleTop = true
+                }
+                container.authRepository.consumeSessionExpired()
+            }
+        }
+    }
 
     NavHost(
         navController = navController,
@@ -41,6 +62,16 @@ fun AppNavGraph() {
                 )
 
             val state by loginViewModel.uiState.collectAsStateWithLifecycle()
+
+            LaunchedEffect(state.isLoggedIn) {
+                if (state.isLoggedIn) {
+                    navController.navigate(Screen.Home) {
+                        popUpTo(Screen.Login) {
+                            inclusive = true
+                        }
+                    }
+                }
+            }
 
             LoginScreen(
                 state = state,
@@ -56,10 +87,22 @@ fun AppNavGraph() {
             )
         }
 
-        composable<Screen.Diary> {
-            DiaryScreen(onBackClick = {
-                navController.popBackStack()
-            })
+        composable<Screen.Diary> { backStackEntry ->
+            val diaryViewModel: DiaryViewModel =
+                viewModel(
+                    viewModelStoreOwner = backStackEntry,
+                    factory = diaryFactory,
+                )
+
+            val state by diaryViewModel.uiState.collectAsStateWithLifecycle()
+
+            DiaryScreen(
+                state = state,
+                onBackClick = {
+                    navController.popBackStack()
+                },
+                onRetry = diaryViewModel::refresh,
+            )
         }
     }
 }
