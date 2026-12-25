@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Card
@@ -101,61 +102,226 @@ fun DaySection(
             BoxWithConstraints(
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                val tableWidth = maxOf(maxWidth, 800.dp)
+                if (maxWidth >= WIDE_TABLE_MIN_WIDTH) {
+                    WideLessonTable(
+                        day = day,
+                        attachments = attachments,
+                        tableWidth = maxOf(maxWidth, WIDE_TABLE_MIN_WIDTH),
+                    )
+                } else {
+                    CompactLessonTable(
+                        day = day,
+                        attachments = attachments,
+                    )
+                }
+            }
+        }
+    }
+}
 
-                Box(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+@Composable
+private fun WideLessonTable(
+    day: WeekDay,
+    attachments: Map<Int, List<DiaryAttachment>>,
+    tableWidth: Dp,
+) {
+    Box(
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+    ) {
+        Column(
+            modifier = Modifier.width(tableWidth),
+        ) {
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+            ) {
+                TableCell(
+                    text = stringResource(R.string.lesson),
+                    width = 72.dp,
+                )
+
+                TableCell(
+                    text = stringResource(R.string.subject),
+                    width = 150.dp,
+                )
+
+                TableCell(
+                    text = stringResource(R.string.assignment),
+                    modifier = Modifier.weight(1f),
+                )
+
+                TableCell(
+                    text = stringResource(R.string.grade),
+                    width = 80.dp,
+                    textAlign = TextAlign.Center,
+                )
+            }
+
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+
+            day.lessons.forEachIndexed { index, lesson ->
+                LessonItem(
+                    lesson = lesson,
+                    attachments = attachments,
+                )
+
+                if (index != day.lessons.lastIndex) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactLessonTable(
+    day: WeekDay,
+    attachments: Map<Int, List<DiaryAttachment>>,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        day.lessons.forEachIndexed { index, lesson ->
+            CompactLessonItem(
+                lesson = lesson,
+                attachments = attachments,
+            )
+
+            if (index != day.lessons.lastIndex) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactLessonItem(
+    lesson: Lesson,
+    attachments: Map<Int, List<DiaryAttachment>> = emptyMap(),
+) {
+    val subjectName = lessonSubjectName(lesson)
+    val marks = lesson.assignments.mapNotNull { it.mark?.mark }
+    val assignmentNames =
+        lesson.assignments
+            .filter { it.mark == null && it.assignmentName.isNotBlank() }
+            .map { it.assignmentName }
+    val attachmentNames = lessonAttachmentNames(lesson, attachments)
+
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = 16.dp,
+                    top = 12.dp,
+                    end = if (marks.isNotEmpty()) 20.dp else 16.dp,
+                    bottom = 12.dp,
+                ),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Column(
+                    modifier = Modifier.width(44.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    Column(
-                        modifier = Modifier.width(tableWidth),
-                    ) {
-                        Row(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                                    .padding(horizontal = 12.dp, vertical = 12.dp),
-                        ) {
-                            TableCell(
-                                text = stringResource(R.string.lesson),
-                                width = 72.dp,
-                            )
+                    Text(
+                        text = lesson.number.toString(),
+                        style =
+                            MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = googleSansFlex(100f, 500),
+                            ),
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                    )
 
-                            TableCell(
-                                text = stringResource(R.string.subject),
-                                width = 150.dp,
-                            )
-
-                            TableCell(
-                                text = stringResource(R.string.assignment),
-                                modifier = Modifier.weight(1f),
-                            )
-
-                            TableCell(
-                                text = stringResource(R.string.grade),
-                                width = 80.dp,
-                                textAlign = TextAlign.Center,
-                            )
-                        }
-
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant,
+                    if (lesson.startTime.isNotBlank()) {
+                        Text(
+                            text = lesson.startTime,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
                         )
-
-                        day.lessons.forEachIndexed { index, lesson ->
-                            LessonItem(
-                                lesson = lesson,
-                                attachments = attachments,
-                            )
-
-                            if (index != day.lessons.lastIndex) {
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(horizontal = 12.dp),
-                                    color = MaterialTheme.colorScheme.outlineVariant,
-                                )
-                            }
-                        }
                     }
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = subjectName,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+
+                    if (lesson.room.isNotBlank()) {
+                        Text(
+                            text = stringResource(R.string.classroom, lesson.room),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+
+            if (assignmentNames.isNotEmpty()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    assignmentNames.forEach { assignmentName ->
+                        AssignmentText(
+                            text = assignmentName,
+                            maxLines = 3,
+                        )
+                    }
+                }
+            }
+
+            if (attachmentNames.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.attachment, attachmentNames.joinToString()),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        if (marks.isNotEmpty()) {
+            FlowRow(
+                modifier = Modifier.widthIn(max = 96.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                marks.forEach { mark ->
+                    MarkText(mark = mark)
                 }
             }
         }
@@ -188,6 +354,10 @@ private fun LessonItem(
     lesson: Lesson,
     attachments: Map<Int, List<DiaryAttachment>> = emptyMap(),
 ) {
+    val subjectName = lessonSubjectName(lesson)
+    val marks = lesson.assignments.mapNotNull { it.mark?.mark }
+    val attachmentNames = lessonAttachmentNames(lesson, attachments)
+
     Row(
         modifier =
             Modifier
@@ -216,12 +386,8 @@ private fun LessonItem(
             modifier = Modifier.width(150.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            val subjectRes = getSubjectStringRes(lesson.subjectName)
-
             Text(
-                text =
-                    subjectRes?.let { stringResource(it) }
-                        ?: lesson.subjectName,
+                text = subjectName,
             )
 
             if (lesson.room.isNotBlank()) {
@@ -242,13 +408,6 @@ private fun LessonItem(
                 .forEach { assignment ->
                     AssignmentText(text = assignment.assignmentName)
                 }
-
-            val attachmentNames =
-                lesson.assignments
-                    .flatMap { assignment -> attachments[assignment.id].orEmpty() }
-                    .map { attachment -> attachment.originalFileName ?: attachment.name }
-                    .filter { name -> name.isNotBlank() }
-                    .distinct()
 
             if (attachmentNames.isNotEmpty()) {
                 Text(
@@ -271,40 +430,61 @@ private fun LessonItem(
             verticalArrangement = Arrangement.spacedBy(2.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            lesson.assignments
-                .mapNotNull { it.mark?.mark }
-                .forEach { mark ->
-                    Text(
-                        text = mark.toString(),
-                        style =
-                            MaterialTheme.typography.titleLarge.copy(
-                                fontFamily = googleSansFlex(100f, 500),
-                            ),
-                        color =
-                            if (mark == 2) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                MaterialTheme.colorScheme.primary
-                            },
-                    )
-                }
+            marks.forEach { mark ->
+                MarkText(mark = mark)
+            }
         }
     }
+}
+
+@Composable
+private fun MarkText(mark: Int) {
+    Text(
+        text = mark.toString(),
+        style =
+            MaterialTheme.typography.titleLarge.copy(
+                fontFamily = googleSansFlex(100f, 500),
+            ),
+        color =
+            if (mark == 2) {
+                MaterialTheme.colorScheme.error
+            } else {
+                MaterialTheme.colorScheme.primary
+            },
+    )
 }
 
 @Composable
 private fun AssignmentText(
     text: String,
     modifier: Modifier = Modifier,
+    maxLines: Int = 2,
 ) {
     Text(
         text = text.trim(),
         modifier = modifier,
         style = MaterialTheme.typography.bodyMedium,
-        maxLines = 2,
+        maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
     )
 }
+
+@Composable
+private fun lessonSubjectName(lesson: Lesson): String {
+    val subjectRes = getSubjectStringRes(lesson.subjectName)
+
+    return subjectRes?.let { stringResource(it) } ?: lesson.subjectName
+}
+
+private fun lessonAttachmentNames(
+    lesson: Lesson,
+    attachments: Map<Int, List<DiaryAttachment>>,
+): List<String> =
+    lesson.assignments
+        .flatMap { assignment -> attachments[assignment.id].orEmpty() }
+        .map { attachment -> attachment.originalFileName ?: attachment.name }
+        .filter { name -> name.isNotBlank() }
+        .distinct()
 
 @Composable
 private fun getDayName(day: DayOfWeek): String =
@@ -399,3 +579,5 @@ private fun getSubjectStringRes(subjectName: String): Int? =
             null
         }
     }
+
+private val WIDE_TABLE_MIN_WIDTH = 800.dp

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -27,7 +28,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -35,10 +40,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.libred.R
+import com.libred.data.error.AppError
 import com.libred.data.model.diary.DiaryData
 import com.libred.data.model.diary.DiaryWeek
 import com.libred.data.model.diary.PastAssignment
 import com.libred.ui.components.DaySection
+import com.libred.ui.message
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -49,12 +56,11 @@ fun DiaryScreen(
     onRetry: () -> Unit,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
+    val errorText = state.error?.message()
 
-    LaunchedEffect(state.errorMessage, state.data) {
-        val message = state.errorMessage
-
-        if (state.data != null && message != null) {
-            snackbarHostState.showSnackbar(message)
+    LaunchedEffect(errorText, state.data) {
+        if (state.data != null && errorText != null) {
+            snackbarHostState.showSnackbar(errorText)
         }
     }
 
@@ -85,9 +91,22 @@ fun DiaryScreen(
                 title = {
                     Text(
                         text = stringResource(R.string.diary),
-                        style = MaterialTheme.typography.headlineSmall,
                         modifier = Modifier.padding(start = 8.dp),
                     )
+                },
+                subtitle = {
+                    state.data?.week?.let { week ->
+                        val subtitle = diarySubtitle(week)
+
+                        if (subtitle.isNotEmpty()) {
+                            Text(
+                                text = subtitle,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(start = 8.dp),
+                            )
+                        }
+                    }
                 },
             )
         },
@@ -114,7 +133,7 @@ fun DiaryScreen(
 
                 else -> {
                     DiaryError(
-                        message = state.errorMessage,
+                        error = state.error,
                         onRetry = onRetry,
                         modifier = Modifier.align(Alignment.Center),
                     )
@@ -138,15 +157,35 @@ private fun DiaryContent(
     data: DiaryData,
     modifier: Modifier = Modifier,
 ) {
+    val todayIndex =
+        remember(data.week.weekDays) {
+            val today = LocalDate.now()
+
+            data.week.weekDays.indexOfFirst { day ->
+                runCatching {
+                    LocalDate.parse(day.date.take(10))
+                }.getOrNull() == today
+            }
+        }
+    val listState =
+        rememberLazyListState(
+            initialFirstVisibleItemIndex = todayIndex.coerceAtLeast(0),
+        )
+    var didAutoScroll by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(todayIndex, data.week.weekStart) {
+        if (!didAutoScroll && todayIndex >= 0) {
+            listState.scrollToItem(todayIndex)
+            didAutoScroll = true
+        }
+    }
+
     LazyColumn(
         modifier = modifier,
+        state = listState,
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        item {
-            DiaryHeader(week = data.week)
-        }
-
         if (data.week.weekDays.isEmpty()) {
             item {
                 Card(
@@ -183,28 +222,26 @@ private fun DiaryContent(
 }
 
 @Composable
-private fun DiaryHeader(week: DiaryWeek) {
-    val title =
-        listOf(week.className, week.termName)
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .joinToString(" · ")
+private fun diarySubtitle(week: DiaryWeek): String {
+    val term = diaryTermName(week.termName)
+    val weekStart = formatDate(week.weekStart)
+    val weekEnd = formatDate(week.weekEnd)
 
-    Column(
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        if (title.isNotEmpty()) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-            )
-        }
+    return if (term.isNotEmpty()) {
+        stringResource(R.string.diary_subtitle, term, weekStart, weekEnd)
+    } else {
+        stringResource(R.string.diary_week_range, weekStart, weekEnd)
+    }
+}
 
-        Text(
-            text = "${formatDate(week.weekStart)} — ${formatDate(week.weekEnd)}",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+@Composable
+private fun diaryTermName(termName: String): String {
+    val trimmed = termName.trim()
+    val match = TERM_PATTERN.matchEntire(trimmed)
+
+    return when {
+        match != null -> stringResource(R.string.diary_term, match.groupValues[1])
+        else -> trimmed
     }
 }
 
@@ -279,7 +316,7 @@ private fun PastMandatoryItem(assignment: PastAssignment) {
 
 @Composable
 private fun DiaryError(
-    message: String?,
+    error: AppError?,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -293,10 +330,10 @@ private fun DiaryError(
             style = MaterialTheme.typography.titleMedium,
         )
 
-        if (!message.isNullOrBlank()) {
+        if (error != null) {
             Text(
-                text = message,
-                style = MaterialTheme.typography.bodySmall,
+                text = error.message(),
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
             )
         }
@@ -313,3 +350,5 @@ private fun formatDate(isoDateTime: String): String =
             .parse(isoDateTime.take(10))
             .format(DateTimeFormatter.ofPattern("dd.MM"))
     }.getOrDefault(isoDateTime.take(10))
+
+private val TERM_PATTERN = Regex("""^(\d+)\s+четверть$""", RegexOption.IGNORE_CASE)

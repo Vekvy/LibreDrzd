@@ -1,5 +1,8 @@
 package com.libred.data.repository
 
+import com.libred.data.error.AppError
+import com.libred.data.error.AppException
+import com.libred.data.error.toAppException
 import com.libred.data.model.diary.DiaryData
 import com.libred.data.network.DiaryApi
 import io.ktor.client.plugins.ClientRequestException
@@ -7,6 +10,7 @@ import io.ktor.http.HttpStatusCode
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
@@ -82,13 +86,19 @@ class DiaryRepository(
                 pastMandatory = pastMandatory,
                 attachments = attachments,
             )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: AppException) {
+            throw e
         } catch (e: ClientRequestException) {
             if (e.response.status == HttpStatusCode.Unauthorized) {
                 authRepository.expireSession()
                 throw SessionExpiredException()
             }
 
-            throw e
+            throw e.toAppException(AppError.DIARY_LOAD_FAILED)
+        } catch (e: Exception) {
+            throw e.toAppException(AppError.DIARY_LOAD_FAILED)
         }
     }
 }

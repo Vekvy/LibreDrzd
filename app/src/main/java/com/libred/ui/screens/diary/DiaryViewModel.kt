@@ -2,6 +2,8 @@ package com.libred.ui.screens.diary
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.libred.data.error.AppError
+import com.libred.data.error.AppException
 import com.libred.data.repository.DiaryRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -28,7 +30,7 @@ class DiaryViewModel(
         _uiState.update {
             it.copy(
                 isLoading = true,
-                errorMessage = null,
+                error = null,
             )
         }
 
@@ -45,11 +47,18 @@ class DiaryViewModel(
                     }
                 } catch (e: CancellationException) {
                     throw e
+                } catch (e: AppException) {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            error = e.error,
+                        )
+                    }
                 } catch (e: Exception) {
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            errorMessage = e.message ?: "Failed to load diary",
+                            error = AppError.DIARY_LOAD_FAILED,
                         )
                     }
                 }
