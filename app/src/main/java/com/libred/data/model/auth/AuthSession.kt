@@ -1,5 +1,8 @@
 package com.libred.data.model.auth
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class AuthSession(
     val at: String,
     val schoolId: Int,

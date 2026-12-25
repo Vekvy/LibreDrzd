@@ -1,3 +1,6 @@
 package com.libred.data.repository
 
-class SessionExpiredException : IllegalStateException("Session expired. Please sign in again.")
+import com.libred.data.error.AppError
+import com.libred.data.error.AppException
+
+class SessionExpiredException : AppException(AppError.SESSION_EXPIRED)

@@ -10,13 +10,20 @@ data class PasswordHashes(
 )
 
 object PasswordHasher {
+    fun passHash(password: String): String = md5(password)
+
     fun hash(
         password: String,
         salt: String,
+    ): PasswordHashes = fromPassHash(passHash(password), password.length, salt)
+
+    fun fromPassHash(
+        passHash: String,
+        passwordLength: Int,
+        salt: String,
     ): PasswordHashes {
-        val passHash = md5(password)
         val passwordHash = md5(salt + passHash)
-        val truncatedPasswordHash = passwordHash.take(password.length)
+        val truncatedPasswordHash = passwordHash.take(passwordLength)
 
         return PasswordHashes(
             passHash = passHash,

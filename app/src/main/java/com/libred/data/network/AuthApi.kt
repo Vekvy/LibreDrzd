@@ -2,6 +2,9 @@ package com.libred.data.network
 
 import com.libred.data.model.auth.DiaryPageContext
 import com.libred.data.model.auth.LoginResponse
+import com.libred.data.model.school.SchoolForm
+import com.libred.data.model.school.SchoolLevel
+import com.libred.data.model.school.SchoolOption
 import com.libred.data.model.school.SchoolSelection
 import com.libred.data.network.ApiConfig.BASE_API_URL
 import com.libred.data.network.ApiConfig.DIARY_PAGE_URL
@@ -9,11 +12,15 @@ import com.libred.data.network.ApiConfig.MAIN_PAGE_URL
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.forms.submitForm
+import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.Parameters
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
 class AuthApi(
@@ -24,6 +31,70 @@ class AuthApi(
         val lt: String,
         val ver: String,
     )
+
+    suspend fun getSchoolForm(): SchoolForm {
+        val loginData: JsonObject =
+            client
+                .get("$BASE_API_URL/logindata") {
+                    jsonHeaders()
+                }.body()
+
+        val cacheVer =
+            loginData["cacheVer"]
+                ?.jsonPrimitive
+                ?.contentOrNull
+                ?.takeIf { it.isNotBlank() }
+                ?: error("Missing cacheVer")
+
+        val form: JsonObject =
+            client
+                .get("$BASE_API_URL/prepareloginform") {
+                    jsonHeaders()
+                    parameter("cacheVer", cacheVer)
+                }.body()
+
+        val options =
+            SchoolLevel.entries.associateWith { level ->
+                parseOptions(form[level.optionsKey] as? JsonArray)
+            }
+
+        val selected =
+            SchoolLevel.entries.associateWith { level ->
+                form[level.apiName]
+                    ?.let { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull() }
+                    ?.toIntOrNull()
+                    ?.takeUnless { it == EMPTY_SELECTION }
+            }
+
+        return SchoolForm(
+            cacheVer = cacheVer,
+            options = options,
+            selected = selected,
+        )
+    }
+
+    suspend fun getSchoolOptions(
+        cacheVer: String,
+        level: SchoolLevel,
+        selected: Map<SchoolLevel, Int?>,
+    ): List<SchoolOption> {
+        val response: JsonObject =
+            client
+                .get("$BASE_API_URL/loginform") {
+                    jsonHeaders()
+
+                    SchoolLevel.entries.take(level.ordinal + 1).forEach { item ->
+                        selected[item]?.let { value ->
+                            parameter(item.apiName, value)
+                        }
+                    }
+
+                    parameter("LASTNAME", level.apiName)
+                    parameter("cacheVer", cacheVer)
+                }.body()
+
+        return parseOptions(response["items"] as? JsonArray)
+    }
 
     suspend fun getLoginData(): LoginData {
         val response: JsonObject =
@@ -41,16 +112,10 @@ class AuthApi(
 
     suspend fun login(
         username: String,
-        password: String,
+        hashes: PasswordHashes,
         loginData: LoginData,
         school: SchoolSelection,
     ): LoginResponse {
-        val hashes =
-            PasswordHasher.hash(
-                password = password,
-                salt = loginData.salt,
-            )
-
         val formParameters =
             Parameters.build {
                 append("LoginType", "1")
@@ -98,5 +163,29 @@ class AuthApi(
                 }.bodyAsText()
 
         return DiaryPageParser.parse(html)
+    }
+
+    private fun parseOptions(value: JsonArray?): List<SchoolOption> =
+        value.orEmpty().mapNotNull { item ->
+            val option = item as? JsonObject ?: return@mapNotNull null
+            val id =
+                option["id"]
+                    ?.let { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull() }
+                    ?.toIntOrNull()
+                    ?: return@mapNotNull null
+            val name =
+                option["name"]
+                    ?.let { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull() }
+                    .orEmpty()
+
+            SchoolOption(id = id, name = name)
+        }
+
+    private fun io.ktor.client.request.HttpRequestBuilder.jsonHeaders() {
+        header(HttpHeaders.Accept, "application/json, text/plain, */*")
+    }
+
+    private companion object {
+        const val EMPTY_SELECTION = -999999
     }
 }

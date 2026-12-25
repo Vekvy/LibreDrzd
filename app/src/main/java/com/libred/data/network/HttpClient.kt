@@ -1,19 +1,19 @@
 package com.libred.data.network
 
 import com.libred.data.network.ApiConfig.BASE_URL
+import com.libred.data.storage.PersistentCookiesStorage
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.android.Android
 import io.ktor.client.plugins.DefaultRequest
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.client.plugins.cookies.AcceptAllCookiesStorage
 import io.ktor.client.plugins.cookies.HttpCookies
 import io.ktor.client.request.header
 import io.ktor.http.HttpHeaders
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 
-fun createApiHttpClient(): HttpClient =
+fun createApiHttpClient(cookiesStorage: PersistentCookiesStorage): HttpClient =
     HttpClient(Android) {
         expectSuccess = true
 
@@ -33,7 +33,7 @@ fun createApiHttpClient(): HttpClient =
         }
 
         install(HttpCookies) {
-            storage = AcceptAllCookiesStorage()
+            storage = cookiesStorage
         }
 
         install(HttpTimeout) {

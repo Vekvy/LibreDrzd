@@ -7,4 +7,5 @@ data class LoginResponse(
     val at: String? = null,
     val timeOut: Long? = null,
     val errorMessage: String? = null,
+    val message: String? = null,
 )

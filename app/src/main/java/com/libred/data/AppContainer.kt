@@ -1,21 +1,23 @@
 package com.libred.data
 
-import com.libred.data.model.school.SchoolSelection
+import android.content.Context
 import com.libred.data.network.AuthApi
 import com.libred.data.network.DiaryApi
 import com.libred.data.network.createApiHttpClient
 import com.libred.data.repository.AuthRepository
 import com.libred.data.repository.DiaryRepository
+import com.libred.data.storage.EncryptedAuthStorage
+import com.libred.data.storage.PersistentCookiesStorage
 
-class AppContainer(
-    school: SchoolSelection = SchoolSelection.Placeholder,
-) {
-    private val httpClient = createApiHttpClient()
+class AppContainer(context: Context) {
+    private val authStorage = EncryptedAuthStorage(context)
+    private val cookiesStorage = PersistentCookiesStorage()
+    private val httpClient = createApiHttpClient(cookiesStorage)
 
     private val authApi = AuthApi(httpClient)
     private val diaryApi = DiaryApi(httpClient)
 
-    val authRepository = AuthRepository(authApi, diaryApi, school)
+    val authRepository = AuthRepository(authApi, diaryApi, authStorage, cookiesStorage)
 
     val diaryRepository = DiaryRepository(diaryApi, authRepository)
 }
