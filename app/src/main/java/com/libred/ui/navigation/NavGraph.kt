@@ -3,7 +3,10 @@ package com.libred.ui.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
@@ -17,6 +20,7 @@ import com.libred.ui.screens.home.HomeScreen
 import com.libred.ui.screens.login.LoginScreen
 import com.libred.ui.screens.login.LoginViewModel
 import com.libred.ui.screens.login.LoginViewModelFactory
+import com.libred.ui.screens.login.SchoolSelectionScreen
 import kotlinx.coroutines.flow.collect
 
 @Composable
@@ -36,10 +40,30 @@ fun AppNavGraph() {
             DiaryViewModelFactory(container.diaryRepository)
         }
 
+    val loginViewModel: LoginViewModel = viewModel(factory = loginFactory)
+    val loginState by loginViewModel.uiState.collectAsStateWithLifecycle()
+
+    var wasLoggedIn by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(loginState.isLoggedIn) {
+        if (loginState.isLoggedIn && !wasLoggedIn) {
+            wasLoggedIn = true
+            navController.navigate(Screen.Home) {
+                popUpTo(Screen.SchoolSelection) {
+                    inclusive = true
+                }
+                launchSingleTop = true
+            }
+        } else {
+            wasLoggedIn = loginState.isLoggedIn
+        }
+    }
+
     LaunchedEffect(container.authRepository) {
         container.authRepository.sessionExpired.collect { expired ->
             if (expired) {
-                navController.navigate(Screen.Login) {
+                loginViewModel.onSessionExpired()
+                navController.navigate(Screen.SchoolSelection) {
                     popUpTo(Screen.Home) {
                         inclusive = true
                     }
@@ -52,30 +76,29 @@ fun AppNavGraph() {
 
     NavHost(
         navController = navController,
-        startDestination = Screen.Login,
+        startDestination = Screen.SchoolSelection,
     ) {
-        composable<Screen.Login> { backStackEntry ->
-            val loginViewModel: LoginViewModel =
-                viewModel(
-                    viewModelStoreOwner = backStackEntry,
-                    factory = loginFactory,
-                )
-
-            val state by loginViewModel.uiState.collectAsStateWithLifecycle()
-
-            LaunchedEffect(state.isLoggedIn) {
-                if (state.isLoggedIn) {
-                    navController.navigate(Screen.Home) {
-                        popUpTo(Screen.Login) {
-                            inclusive = true
-                        }
+        composable<Screen.SchoolSelection> {
+            SchoolSelectionScreen(
+                state = loginState,
+                onSchoolExpandedChange = loginViewModel::onSchoolExpandedChange,
+                onSchoolSelected = loginViewModel::onSchoolSelected,
+                onRetrySchool = loginViewModel::loadSchoolForm,
+                onContinueClick = {
+                    if (loginState.canContinue) {
+                        navController.navigate(Screen.Login)
                     }
-                }
-            }
+                },
+            )
+        }
 
+        composable<Screen.Login> {
             LoginScreen(
-                state = state,
+                state = loginState,
                 onLoginClick = loginViewModel::login,
+                onChangeSchoolClick = {
+                    navController.popBackStack()
+                },
             )
         }
 
