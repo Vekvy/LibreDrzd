@@ -13,6 +13,10 @@ android {
             }
     }
 
+    androidResources {
+        generateLocaleConfig = true
+    }
+
     defaultConfig {
         applicationId = "com.libred"
         minSdk = 24
