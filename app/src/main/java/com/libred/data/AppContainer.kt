@@ -6,10 +6,13 @@ import com.libred.data.network.DiaryApi
 import com.libred.data.network.createApiHttpClient
 import com.libred.data.repository.AuthRepository
 import com.libred.data.repository.DiaryRepository
+import com.libred.data.settings.SettingsRepository
 import com.libred.data.storage.EncryptedAuthStorage
 import com.libred.data.storage.PersistentCookiesStorage
 
 class AppContainer(context: Context) {
+    val settingsRepository = SettingsRepository(context)
+
     private val authStorage = EncryptedAuthStorage(context)
     private val cookiesStorage = PersistentCookiesStorage()
     private val httpClient = createApiHttpClient(cookiesStorage)
