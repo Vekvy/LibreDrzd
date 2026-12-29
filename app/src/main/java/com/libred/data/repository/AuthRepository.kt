@@ -18,6 +18,8 @@ import io.ktor.client.plugins.ClientRequestException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class AuthRepository(
     private val authApi: AuthApi,
@@ -28,45 +30,68 @@ class AuthRepository(
     private val _sessionExpired = MutableStateFlow(false)
     val sessionExpired = _sessionExpired.asStateFlow()
 
+    @Volatile
     var session: AuthSession? = null
         private set
 
+    @Volatile
     var savedUsername: String? = null
         private set
 
-    suspend fun restoreSession(): Boolean {
-        val stored = storage.load() ?: return false
+    private val authMutex = Mutex()
+    private val stateLock = Any()
+    private var authEpoch = 0L
 
-        savedUsername = stored.username
+    val studentName: String?
+        get() =
+            session?.let { current ->
+                current.studentName.takeIf { it.isNotBlank() }
+                    ?: savedUsername?.takeIf { it.isNotBlank() }
+            }
 
-        if (stored.session.expiresAtMillis > System.currentTimeMillis()) {
-            cookiesStorage.restore(stored.cookies)
-            session = stored.session
-            return true
-        }
+    suspend fun restoreSession(): Boolean =
+        authMutex.withLock {
+            val stored = storage.load() ?: return@withLock false
 
-        cookiesStorage.restore(emptyList())
+            synchronized(stateLock) {
+                savedUsername = stored.username
+            }
 
-        return try {
-            performLogin(
-                username = stored.username,
-                passHash = stored.passwordHash,
-                passwordLength = stored.passwordLength,
-                school = stored.school,
-            )
-            true
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: AppException) {
-            if (e.error == AppError.INVALID_CREDENTIALS) {
-                storage.clear()
+            if (stored.session.expiresAtMillis > System.currentTimeMillis()) {
+                synchronized(stateLock) {
+                    cookiesStorage.restore(stored.cookies)
+                    session = stored.session
+                    _sessionExpired.value = false
+                }
+                return@withLock true
+            }
+
+            synchronized(stateLock) {
                 cookiesStorage.restore(emptyList())
             }
-            false
-        } catch (e: Exception) {
-            false
+
+            val expectedEpoch = currentEpoch()
+
+            try {
+                performLoginInternal(
+                    username = stored.username,
+                    passHash = stored.passwordHash,
+                    passwordLength = stored.passwordLength,
+                    school = stored.school,
+                    expectedEpoch = expectedEpoch,
+                )
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: AppException) {
+                if (e.error == AppError.INVALID_CREDENTIALS) {
+                    invalidateSession(clearCredentials = true)
+                }
+                false
+            } catch (e: Exception) {
+                false
+            }
         }
-    }
 
     suspend fun loadSchoolForm(): SchoolForm =
         normalizeForm(
@@ -92,26 +117,29 @@ class AuthRepository(
         username: String,
         password: String,
         school: SchoolSelection,
-    ): AuthSession {
-        cookiesStorage.restore(emptyList())
+    ): AuthSession =
+        authMutex.withLock {
+            val expectedEpoch = currentEpoch()
+            synchronized(stateLock) {
+                cookiesStorage.restore(emptyList())
+            }
 
-        return performLogin(
-            username = username,
-            passHash = PasswordHasher.passHash(password),
-            passwordLength = password.length,
-            school = school,
-        )
-    }
+            performLoginInternal(
+                username = username,
+                passHash = PasswordHasher.passHash(password),
+                passwordLength = password.length,
+                school = school,
+                expectedEpoch = expectedEpoch,
+            )
+        }
 
-    private suspend fun performLogin(
+    private suspend fun performLoginInternal(
         username: String,
         passHash: String,
         passwordLength: Int,
         school: SchoolSelection,
+        expectedEpoch: Long,
     ): AuthSession {
-        session = null
-        _sessionExpired.value = false
-
         val loginData =
             apiCall(AppError.INVALID_RESPONSE) {
                 authApi.getLoginData()
@@ -174,7 +202,7 @@ class AuthRepository(
             response.timeOut?.takeIf { it > 0 }
                 ?: DEFAULT_TIMEOUT_MILLIS
 
-        val session =
+        val newSession =
             AuthSession(
                 at = at,
                 schoolId = page.schoolId,
@@ -183,44 +211,165 @@ class AuthRepository(
                 weekStart = init.weekStart,
                 withLaAssigns = init.withLaAssigns,
                 expiresAtMillis = System.currentTimeMillis() + timeoutMillis,
+                studentName = student.nickName,
             )
 
-        storage.save(
-            StoredAuth(
-                username = username,
-                passwordHash = passHash,
-                passwordLength = passwordLength,
-                school = school,
-                session = session,
-                cookies = cookiesStorage.snapshot(),
-            ),
-        )
+        val committed =
+            synchronized(stateLock) {
+                if (authEpoch != expectedEpoch) {
+                    false
+                } else {
+                    storage.save(
+                        StoredAuth(
+                            username = username,
+                            passwordHash = passHash,
+                            passwordLength = passwordLength,
+                            school = school,
+                            session = newSession,
+                            cookies = cookiesStorage.snapshot(),
+                        ),
+                    )
+                    savedUsername = username
+                    session = newSession
+                    _sessionExpired.value = false
+                    true
+                }
+            }
 
-        savedUsername = username
-        this.session = session
-
-        return session
-    }
-
-    fun requireSession(): AuthSession =
-        session ?: run {
-            _sessionExpired.value = true
+        if (!committed) {
+            synchronized(stateLock) {
+                cookiesStorage.restore(emptyList())
+            }
             throw SessionExpiredException()
         }
 
-    fun expireSession() {
-        if (session == null) {
-            return
-        }
-
-        session = null
-        storage.clear()
-        cookiesStorage.restore(emptyList())
-        _sessionExpired.value = true
+        return newSession
     }
 
+    suspend fun ensureSession(): AuthSession {
+        val current = session
+        if (current != null && System.currentTimeMillis() < current.expiresAtMillis) {
+            return current
+        }
+
+        return refreshSession()
+    }
+
+    suspend fun refreshSession(
+        force: Boolean = false,
+        failedSession: AuthSession? = null,
+    ): AuthSession =
+        authMutex.withLock {
+            val current = session
+            if (failedSession != null) {
+                if (current != null &&
+                    current !== failedSession &&
+                    System.currentTimeMillis() < current.expiresAtMillis
+                ) {
+                    return@withLock current
+                }
+            } else if (!force &&
+                current != null &&
+                System.currentTimeMillis() < current.expiresAtMillis
+            ) {
+                return@withLock current
+            }
+
+            val stored = storage.load()
+            if (stored == null) {
+                invalidateSession(clearCredentials = false)
+                throw SessionExpiredException()
+            }
+
+            val previousCookies =
+                synchronized(stateLock) {
+                    cookiesStorage.snapshot()
+                }
+            synchronized(stateLock) {
+                cookiesStorage.restore(emptyList())
+            }
+            val expectedEpoch = currentEpoch()
+
+            try {
+                performLoginInternal(
+                    username = stored.username,
+                    passHash = stored.passwordHash,
+                    passwordLength = stored.passwordLength,
+                    school = stored.school,
+                    expectedEpoch = expectedEpoch,
+                )
+            } catch (e: CancellationException) {
+                restoreCookiesIfEpochMatches(previousCookies, expectedEpoch)
+                throw e
+            } catch (e: AppException) {
+                if (e.error == AppError.INVALID_CREDENTIALS) {
+                    invalidateSession(clearCredentials = true)
+                    throw SessionExpiredException()
+                }
+                restoreCookiesIfEpochMatches(previousCookies, expectedEpoch)
+                throw e
+            } catch (e: Exception) {
+                restoreCookiesIfEpochMatches(previousCookies, expectedEpoch)
+                throw e
+            }
+        }
+
+    fun expireSession() {
+        synchronized(stateLock) {
+            invalidateSessionLocked(clearCredentials = true)
+        }
+    }
+
+    fun expireSessionIfCurrent(failedSession: AuthSession): Boolean =
+        synchronized(stateLock) {
+            val current = session ?: return@synchronized false
+            if (current !== failedSession) {
+                return@synchronized false
+            }
+
+            invalidateSessionLocked(clearCredentials = true)
+            true
+        }
+
     fun consumeSessionExpired() {
-        _sessionExpired.value = false
+        synchronized(stateLock) {
+            _sessionExpired.value = false
+        }
+    }
+
+    private fun currentEpoch(): Long =
+        synchronized(stateLock) {
+            authEpoch
+        }
+
+    private fun restoreCookiesIfEpochMatches(
+        cookies: List<String>,
+        expectedEpoch: Long,
+    ) {
+        synchronized(stateLock) {
+            if (authEpoch == expectedEpoch) {
+                cookiesStorage.restore(cookies)
+            }
+        }
+    }
+
+    private fun invalidateSession(clearCredentials: Boolean) {
+        synchronized(stateLock) {
+            invalidateSessionLocked(clearCredentials)
+        }
+    }
+
+    private fun invalidateSessionLocked(clearCredentials: Boolean) {
+        val hadSession = session != null
+        authEpoch++
+        session = null
+        if (clearCredentials) {
+            storage.clear()
+        }
+        cookiesStorage.restore(emptyList())
+        if (hadSession) {
+            _sessionExpired.value = true
+        }
     }
 
     private fun normalizeForm(form: SchoolForm): SchoolForm {

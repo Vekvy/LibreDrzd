@@ -58,6 +58,7 @@
     <string name="error_no_students">No students are linked to this account</string>
     <string name="error_session_expired">Session expired. Sign in again.</string>
     <string name="error_diary_load_failed">Could not load the diary. Try again.</string>
+    <string name="error_assignment_load_failed">Could not load the assignment. Try again.</string>
     <string name="error_unknown">Something went wrong. Try again.</string>
 
     <string name="diary">Diary</string>

@@ -19,6 +19,7 @@ fun AppError.messageRes(): Int =
         AppError.NO_STUDENTS -> R.string.error_no_students
         AppError.SESSION_EXPIRED -> R.string.error_session_expired
         AppError.DIARY_LOAD_FAILED -> R.string.error_diary_load_failed
+        AppError.ASSIGNMENT_LOAD_FAILED -> R.string.error_assignment_load_failed
         AppError.UNKNOWN -> R.string.error_unknown
     }
 

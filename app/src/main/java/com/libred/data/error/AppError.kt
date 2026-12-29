@@ -22,6 +22,7 @@ enum class AppError {
     NO_STUDENTS,
     SESSION_EXPIRED,
     DIARY_LOAD_FAILED,
+    ASSIGNMENT_LOAD_FAILED,
     UNKNOWN,
 }
 

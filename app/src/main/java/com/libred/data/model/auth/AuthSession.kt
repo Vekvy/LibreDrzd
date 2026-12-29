@@ -11,4 +11,5 @@ data class AuthSession(
     val weekStart: String,
     val withLaAssigns: Boolean,
     val expiresAtMillis: Long,
+    val studentName: String = "",
 )

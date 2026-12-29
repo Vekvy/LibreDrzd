@@ -3,14 +3,13 @@ package com.libred.ui.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.libred.ui.AppViewModel
 import com.libred.ui.screens.diary.DiaryScreen
@@ -21,7 +20,6 @@ import com.libred.ui.screens.login.LoginScreen
 import com.libred.ui.screens.login.LoginViewModel
 import com.libred.ui.screens.login.LoginViewModelFactory
 import com.libred.ui.screens.login.SchoolSelectionScreen
-import kotlinx.coroutines.flow.collect
 
 @Composable
 fun AppNavGraph() {
@@ -43,19 +41,23 @@ fun AppNavGraph() {
     val loginViewModel: LoginViewModel = viewModel(factory = loginFactory)
     val loginState by loginViewModel.uiState.collectAsStateWithLifecycle()
 
-    var wasLoggedIn by rememberSaveable { mutableStateOf(false) }
+    val currentBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = currentBackStackEntry?.destination
 
-    LaunchedEffect(loginState.isLoggedIn) {
-        if (loginState.isLoggedIn && !wasLoggedIn) {
-            wasLoggedIn = true
+    LaunchedEffect(loginState.isLoggedIn, loginState.isRestoring, currentDestination) {
+        if (loginState.isRestoring || !loginState.isLoggedIn) {
+            return@LaunchedEffect
+        }
+
+        if (currentDestination?.hasRoute<Screen.SchoolSelection>() == true ||
+            currentDestination?.hasRoute<Screen.Login>() == true
+        ) {
             navController.navigate(Screen.Home) {
                 popUpTo(Screen.SchoolSelection) {
                     inclusive = true
                 }
                 launchSingleTop = true
             }
-        } else {
-            wasLoggedIn = loginState.isLoggedIn
         }
     }
 
@@ -63,17 +65,24 @@ fun AppNavGraph() {
         container.authRepository.sessionExpired.collect { expired ->
             if (expired) {
                 loginViewModel.onSessionExpired()
-                navController.navigate(Screen.SchoolSelection) {
-                    popUpTo(Screen.Home) {
-                        inclusive = true
+                val destination = navController.currentDestination
+                val alreadyLoggedOut =
+                    destination?.hasRoute<Screen.SchoolSelection>() == true ||
+                        destination?.hasRoute<Screen.Login>() == true
+                if (!alreadyLoggedOut) {
+                    navController.navigate(Screen.SchoolSelection) {
+                        popUpTo(Screen.Home) {
+                            inclusive = true
+                        }
+                        launchSingleTop = true
                     }
-                    launchSingleTop = true
                 }
                 container.authRepository.consumeSessionExpired()
             }
         }
     }
 
+    // TODO: expressive animation
     NavHost(
         navController = navController,
         startDestination = Screen.SchoolSelection,

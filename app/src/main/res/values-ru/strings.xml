@@ -57,6 +57,7 @@
     <string name="error_no_students">К этому аккаунту не привязан ни один ученик</string>
     <string name="error_session_expired">Сессия истекла. Войдите снова.</string>
     <string name="error_diary_load_failed">Не удалось загрузить дневник. Попробуйте снова.</string>
+    <string name="error_assignment_load_failed">Не удалось загрузить задание. Попробуйте снова.</string>
     <string name="error_unknown">Что-то пошло не так. Попробуйте снова.</string>
 
     <string name="diary">Дневник</string>

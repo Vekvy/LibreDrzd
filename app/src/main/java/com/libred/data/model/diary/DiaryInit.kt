@@ -13,4 +13,5 @@ data class DiaryInit(
 @Serializable
 data class DiaryStudent(
     val studentId: Int,
+    val nickName: String = "",
 )

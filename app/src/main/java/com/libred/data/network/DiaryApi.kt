@@ -1,5 +1,6 @@
 package com.libred.data.network
 
+import com.libred.data.model.diary.AssignmentInfo
 import com.libred.data.model.diary.DiaryAttachmentGroup
 import com.libred.data.model.diary.DiaryAttachmentsRequest
 import com.libred.data.model.diary.DiaryInit
@@ -78,6 +79,17 @@ class DiaryApi(
                 parameter("studentId", studentId)
                 contentType(ContentType.Application.Json)
                 setBody(DiaryAttachmentsRequest(assignmentIds))
+            }.body()
+
+    suspend fun getAssignment(
+        at: String,
+        studentId: Int,
+        assignmentId: Int,
+    ): AssignmentInfo =
+        client
+            .get("$BASE_API_URL/student/diary/assigns/$assignmentId") {
+                diaryHeaders(at)
+                parameter("studentId", studentId)
             }.body()
 
     private fun HttpRequestBuilder.diaryHeaders(at: String) {
