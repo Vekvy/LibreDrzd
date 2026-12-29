@@ -6,21 +6,31 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_EXPANDED_LOWER_BOUND
 import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_MEDIUM_LOWER_BOUND
 import com.libred.R
 import com.libred.ui.components.HomeCard
+import com.libred.ui.theme.googleSansFlex
 
 @Composable
 fun HomeScreen(
     onDiaryClick: () -> Unit = {},
     onScheduleClick: () -> Unit = {},
     onMailClick: () -> Unit = {},
+    onSettingsClick: () -> Unit = {},
 ) {
     val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
 
@@ -37,7 +47,36 @@ fun HomeScreen(
             else -> 1
         }
 
-    Scaffold { innerPadding ->
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        style =
+                            MaterialTheme.typography.headlineMedium.copy(
+                                fontFamily = googleSansFlex(round = 100f, weight = 600),
+                            ),
+                    )
+                },
+                actions = {
+                    FilledIconButton(
+                        onClick = onSettingsClick,
+                        colors =
+                            IconButtonDefaults.filledIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.settings_fill),
+                            contentDescription = stringResource(R.string.settings),
+                        )
+                    }
+                },
+            )
+        },
+    ) { innerPadding ->
         BoxWithConstraints(
             modifier =
                 Modifier

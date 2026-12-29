@@ -14,4 +14,16 @@ sealed interface Screen {
 
     @Serializable
     data object Diary : Screen
+
+    @Serializable
+    data object Settings : Screen
+
+    @Serializable
+    data object Account : Screen
+
+    @Serializable
+    data object Appearance : Screen
+
+    @Serializable
+    data object About : Screen
 }

@@ -1,0 +1,240 @@
+package com.libred.ui.screens.settings
+
+import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.libred.R
+import com.libred.data.settings.MaterialStyle
+import com.libred.data.settings.PaletteStyle
+import com.libred.data.settings.ThemeMode
+import com.libred.ui.components.SettingsCardType
+import com.libred.ui.components.SettingsGroup
+import com.libred.ui.components.SettingsIconCard
+import com.libred.ui.components.settingsCardType
+import com.libred.ui.theme.SettingsIconTone
+
+internal enum class SettingsSection(
+    @StringRes val title: Int,
+    @StringRes val description: Int,
+    @DrawableRes val icon: Int,
+    val iconTone: SettingsIconTone,
+) {
+    ACCOUNT(
+        title = R.string.settings_account,
+        description = R.string.settings_account_description,
+        icon = R.drawable.account_circle_fill,
+        iconTone = SettingsIconTone.RED,
+    ),
+    APPEARANCE(
+        title = R.string.settings_appearance,
+        description = R.string.settings_appearance_description,
+        icon = R.drawable.palette_fill,
+        iconTone = SettingsIconTone.PEACH,
+    ),
+    ABOUT(
+        title = R.string.settings_about,
+        description = R.string.settings_about_description,
+        icon = R.drawable.info_fill,
+        iconTone = SettingsIconTone.GRAY,
+    ),
+}
+
+private val settingsSectionGroups =
+    listOf(
+        listOf(SettingsSection.ACCOUNT, SettingsSection.APPEARANCE),
+        listOf(SettingsSection.ABOUT),
+    )
+
+@Composable
+internal fun SettingsScreen(
+    section: SettingsSection?,
+    displayName: String,
+    username: String,
+    onSignOutClick: () -> Unit,
+    themeMode: ThemeMode,
+    dynamicColor: Boolean,
+    hue: Float,
+    paletteStyle: PaletteStyle,
+    materialStyle: MaterialStyle,
+    onThemeModeChange: (ThemeMode) -> Unit,
+    onDynamicColorChange: (Boolean) -> Unit,
+    onHueChange: (Float) -> Unit,
+    onHueChangeFinished: () -> Unit,
+    onPaletteStyleChange: (PaletteStyle) -> Unit,
+    onMaterialStyleChange: (MaterialStyle) -> Unit,
+    onSectionClick: (SettingsSection) -> Unit,
+    onSectionReplace: (SettingsSection) -> Unit,
+    onBackClick: () -> Unit,
+) {
+    val isWide = isWideSettingsLayout()
+    var selectedSection by rememberSaveable { mutableStateOf(section ?: SettingsSection.ACCOUNT) }
+    var explicitSection by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
+    var wasWide by rememberSaveable { mutableStateOf(isWide) }
+
+    BackHandler(enabled = isWide, onBack = onBackClick)
+
+    LaunchedEffect(isWide) {
+        if (wasWide && !isWide) {
+            val target = explicitSection
+            if (target != null && target != section) {
+                if (section == null) {
+                    onSectionClick(target)
+                } else {
+                    onSectionReplace(target)
+                }
+            }
+            explicitSection = null
+        }
+
+        if (!wasWide && isWide) {
+            if (section != null) {
+                selectedSection = section
+            }
+            explicitSection = null
+        }
+
+        wasWide = isWide
+    }
+
+    val content: @Composable (SettingsSection) -> Unit = { activeSection ->
+        when (activeSection) {
+            SettingsSection.ACCOUNT -> {
+                AccountSettingsContent(
+                    displayName = displayName,
+                    username = username,
+                    onSignOutClick = onSignOutClick,
+                )
+            }
+
+            SettingsSection.APPEARANCE -> {
+                AppearanceSettingsContent(
+                    themeMode = themeMode,
+                    dynamicColor = dynamicColor,
+                    hue = hue,
+                    paletteStyle = paletteStyle,
+                    materialStyle = materialStyle,
+                    onThemeModeChange = onThemeModeChange,
+                    onDynamicColorChange = onDynamicColorChange,
+                    onHueChange = onHueChange,
+                    onHueChangeFinished = onHueChangeFinished,
+                    onPaletteStyleChange = onPaletteStyleChange,
+                    onMaterialStyleChange = onMaterialStyleChange,
+                )
+            }
+
+            SettingsSection.ABOUT -> {
+                AboutSettingsContent()
+            }
+        }
+    }
+
+    if (isWide) {
+        SettingsSplitPage(
+            title = R.string.settings,
+            onBackClick = onBackClick,
+            tabs = {
+                SettingsSectionList(
+                    selectedSection = selectedSection,
+                    onClick = { selected ->
+                        selectedSection = selected
+                        explicitSection = selected
+                    },
+                )
+            },
+        ) {
+            content(selectedSection)
+        }
+    } else {
+        SettingsPage(
+            title = section?.title ?: R.string.settings,
+            onBackClick = onBackClick,
+        ) {
+            if (section == null) {
+                SettingsSectionList(
+                    showDescription = true,
+                    onClick = onSectionClick,
+                )
+            } else {
+                content(section)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsSectionList(
+    onClick: (SettingsSection) -> Unit,
+    selectedSection: SettingsSection? = null,
+    showDescription: Boolean = false,
+) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        settingsSectionGroups.forEach { group ->
+            SettingsGroup {
+                group.forEachIndexed { index, section ->
+                    val selected = section == selectedSection
+
+                    SettingsSectionCard(
+                        section = section,
+                        selected = selected,
+                        showDescription = showDescription,
+                        type =
+                            if (selected) {
+                                SettingsCardType.EXTRA_LARGE
+                            } else {
+                                settingsCardType(index, group.size)
+                            },
+                        onClick = { onClick(section) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsSectionCard(
+    section: SettingsSection,
+    type: SettingsCardType,
+    onClick: () -> Unit,
+    selected: Boolean = false,
+    showDescription: Boolean = false,
+) {
+    SettingsIconCard(
+        icon = section.icon,
+        iconTone = section.iconTone,
+        title = stringResource(section.title),
+        description =
+            if (showDescription) {
+                stringResource(section.description)
+            } else {
+                ""
+            },
+        type = type,
+        selected = selected,
+        onClick = onClick,
+    )
+}
+
+@Composable
+internal fun isWideSettingsLayout(): Boolean {
+    val density = LocalDensity.current
+    val widthDp = with(density) { LocalWindowInfo.current.containerSize.width.toDp() }
+
+    return widthDp >= WIDE_SETTINGS_MIN_WIDTH_DP
+}
+
+private val WIDE_SETTINGS_MIN_WIDTH_DP = 1024.dp

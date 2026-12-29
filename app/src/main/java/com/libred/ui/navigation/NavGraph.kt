@@ -7,10 +7,15 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.libred.data.AppContainer
+import com.libred.data.settings.MaterialStyle
+import com.libred.data.settings.PaletteStyle
+import com.libred.data.settings.ThemeMode
 import com.libred.ui.AppViewModel
 import com.libred.ui.screens.diary.DiaryScreen
 import com.libred.ui.screens.diary.DiaryViewModel
@@ -20,9 +25,18 @@ import com.libred.ui.screens.login.LoginScreen
 import com.libred.ui.screens.login.LoginViewModel
 import com.libred.ui.screens.login.LoginViewModelFactory
 import com.libred.ui.screens.login.SchoolSelectionScreen
+import com.libred.ui.screens.settings.SettingsScreen
+import com.libred.ui.screens.settings.SettingsSection
+import com.libred.ui.screens.settings.isWideSettingsLayout
 
 @Composable
-fun AppNavGraph() {
+fun AppNavGraph(
+    themeMode: ThemeMode,
+    dynamicColor: Boolean,
+    hue: Float,
+    paletteStyle: PaletteStyle,
+    materialStyle: MaterialStyle,
+) {
     val navController = rememberNavController()
 
     val appViewModel: AppViewModel = viewModel()
@@ -116,6 +130,61 @@ fun AppNavGraph() {
                 onDiaryClick = {
                     navController.navigate(Screen.Diary)
                 },
+                onSettingsClick = {
+                    navController.navigate(Screen.Settings)
+                },
+            )
+        }
+
+        composable<Screen.Settings> {
+            SettingsDestination(
+                section = null,
+                navController = navController,
+                container = container,
+                themeMode = themeMode,
+                dynamicColor = dynamicColor,
+                hue = hue,
+                paletteStyle = paletteStyle,
+                materialStyle = materialStyle,
+            )
+        }
+
+        composable<Screen.Account> {
+            SettingsDestination(
+                section = SettingsSection.ACCOUNT,
+                navController = navController,
+                container = container,
+                themeMode = themeMode,
+                dynamicColor = dynamicColor,
+                hue = hue,
+                paletteStyle = paletteStyle,
+                materialStyle = materialStyle,
+            )
+        }
+
+        composable<Screen.Appearance> {
+            SettingsDestination(
+                section = SettingsSection.APPEARANCE,
+                navController = navController,
+                container = container,
+                themeMode = themeMode,
+                dynamicColor = dynamicColor,
+                hue = hue,
+                paletteStyle = paletteStyle,
+                materialStyle = materialStyle,
+            )
+        }
+
+        composable<Screen.About> {
+            SettingsDestination(
+                section = SettingsSection.ABOUT,
+                navController = navController,
+                container = container,
+                themeMode = themeMode,
+                dynamicColor = dynamicColor,
+                hue = hue,
+                paletteStyle = paletteStyle,
+                materialStyle = materialStyle,
             )
         }
 
@@ -135,6 +204,85 @@ fun AppNavGraph() {
                 },
                 onRetry = diaryViewModel::refresh,
             )
+        }
+    }
+}
+
+@Composable
+private fun SettingsDestination(
+    section: SettingsSection?,
+    navController: NavHostController,
+    container: AppContainer,
+    themeMode: ThemeMode,
+    dynamicColor: Boolean,
+    hue: Float,
+    paletteStyle: PaletteStyle,
+    materialStyle: MaterialStyle,
+) {
+    val settingsRepository = container.settingsRepository
+    val isWide = isWideSettingsLayout()
+
+    SettingsScreen(
+        section = section,
+        displayName = container.authRepository.studentName.orEmpty(),
+        username = container.authRepository.savedUsername.orEmpty(),
+        onSignOutClick = container.authRepository::expireSession,
+        themeMode = themeMode,
+        dynamicColor = dynamicColor,
+        hue = hue,
+        paletteStyle = paletteStyle,
+        materialStyle = materialStyle,
+        onThemeModeChange = settingsRepository::setThemeMode,
+        onDynamicColorChange = settingsRepository::setDynamicColor,
+        onHueChange = settingsRepository::setHue,
+        onHueChangeFinished = settingsRepository::commitHue,
+        onPaletteStyleChange = settingsRepository::setPaletteStyle,
+        onMaterialStyleChange = settingsRepository::setMaterialStyle,
+        onSectionClick = { target ->
+            navController.navigateToSettingsSection(target)
+        },
+        onSectionReplace = { target ->
+            navController.replaceWithSettingsSection(target)
+        },
+        onBackClick = {
+            if (isWide) {
+                if (!navController.popBackStack(Screen.Home, inclusive = false)) {
+                    navController.popBackStack()
+                }
+            } else {
+                navController.popBackStack()
+            }
+        },
+    )
+}
+
+private fun NavHostController.navigateToSettingsSection(section: SettingsSection) {
+    when (section) {
+        SettingsSection.ACCOUNT -> navigate(Screen.Account)
+        SettingsSection.APPEARANCE -> navigate(Screen.Appearance)
+        SettingsSection.ABOUT -> navigate(Screen.About)
+    }
+}
+
+private fun NavHostController.replaceWithSettingsSection(section: SettingsSection) {
+    when (section) {
+        SettingsSection.ACCOUNT -> navigateReplacingCurrent(Screen.Account)
+        SettingsSection.APPEARANCE -> navigateReplacingCurrent(Screen.Appearance)
+        SettingsSection.ABOUT -> navigateReplacingCurrent(Screen.About)
+    }
+}
+
+private inline fun <reified T : Any> NavHostController.navigateReplacingCurrent(route: T) {
+    val currentDestinationId = currentDestination?.id
+
+    if (currentDestinationId == null) {
+        navigate(route)
+    } else {
+        navigate(route) {
+            popUpTo(currentDestinationId) {
+                inclusive = true
+            }
+            launchSingleTop = true
         }
     }
 }
