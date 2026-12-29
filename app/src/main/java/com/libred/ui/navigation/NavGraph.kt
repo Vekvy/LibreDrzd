@@ -203,6 +203,17 @@ fun AppNavGraph(
                     navController.popBackStack()
                 },
                 onRetry = diaryViewModel::refresh,
+                onPreviousWeekClick = diaryViewModel::previousWeek,
+                onCurrentWeekClick = diaryViewModel::goToCurrentWeek,
+                onNextWeekClick = diaryViewModel::nextWeek,
+                onAssignmentClick = { assignment, subject ->
+                    diaryViewModel.openAssignment(assignment, subject)
+                },
+                onPastAssignmentClick = { assignment ->
+                    diaryViewModel.openAssignment(assignment)
+                },
+                onAssignmentDismiss = diaryViewModel::dismissAssignment,
+                onAssignmentRetry = diaryViewModel::retryAssignment,
             )
         }
     }

@@ -2,6 +2,7 @@ package com.libred.ui.components
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -24,12 +26,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.libred.R
+import com.libred.data.model.diary.Assignment
+import com.libred.data.model.diary.AssignmentTypes
 import com.libred.data.model.diary.DiaryAttachment
 import com.libred.data.model.diary.Lesson
 import com.libred.data.model.diary.WeekDay
@@ -42,6 +50,7 @@ import java.time.format.DateTimeFormatter
 fun DaySection(
     day: WeekDay,
     attachments: Map<Int, List<DiaryAttachment>> = emptyMap(),
+    onAssignmentClick: (Assignment, String) -> Unit = { _, _ -> },
 ) {
     val date =
         remember(day.date) {
@@ -107,11 +116,13 @@ fun DaySection(
                         day = day,
                         attachments = attachments,
                         tableWidth = maxOf(maxWidth, WIDE_TABLE_MIN_WIDTH),
+                        onAssignmentClick = onAssignmentClick,
                     )
                 } else {
                     CompactLessonTable(
                         day = day,
                         attachments = attachments,
+                        onAssignmentClick = onAssignmentClick,
                     )
                 }
             }
@@ -124,6 +135,7 @@ private fun WideLessonTable(
     day: WeekDay,
     attachments: Map<Int, List<DiaryAttachment>>,
     tableWidth: Dp,
+    onAssignmentClick: (Assignment, String) -> Unit,
 ) {
     Box(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -168,6 +180,7 @@ private fun WideLessonTable(
                 LessonItem(
                     lesson = lesson,
                     attachments = attachments,
+                    onAssignmentClick = onAssignmentClick,
                 )
 
                 if (index != day.lessons.lastIndex) {
@@ -185,6 +198,7 @@ private fun WideLessonTable(
 private fun CompactLessonTable(
     day: WeekDay,
     attachments: Map<Int, List<DiaryAttachment>>,
+    onAssignmentClick: (Assignment, String) -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -193,6 +207,7 @@ private fun CompactLessonTable(
             CompactLessonItem(
                 lesson = lesson,
                 attachments = attachments,
+                onAssignmentClick = onAssignmentClick,
             )
 
             if (index != day.lessons.lastIndex) {
@@ -209,13 +224,11 @@ private fun CompactLessonTable(
 private fun CompactLessonItem(
     lesson: Lesson,
     attachments: Map<Int, List<DiaryAttachment>> = emptyMap(),
+    onAssignmentClick: (Assignment, String) -> Unit = { _, _ -> },
 ) {
     val subjectName = lessonSubjectName(lesson)
-    val marks = lesson.assignments.mapNotNull { it.mark?.mark }
-    val assignmentNames =
-        lesson.assignments
-            .filter { it.mark == null && it.assignmentName.isNotBlank() }
-            .map { it.assignmentName }
+    val gradeAssignments = lesson.assignments.filter { it.mark != null }
+    val homeworkAssignments = lesson.assignments.filter { it.isHomeworkAssignment() }
     val attachmentNames = lessonAttachmentNames(lesson, attachments)
 
     Row(
@@ -225,7 +238,7 @@ private fun CompactLessonItem(
                 .padding(
                     start = 16.dp,
                     top = 12.dp,
-                    end = if (marks.isNotEmpty()) 20.dp else 16.dp,
+                    end = if (gradeAssignments.isNotEmpty()) 20.dp else 16.dp,
                     bottom = 12.dp,
                 ),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -288,15 +301,22 @@ private fun CompactLessonItem(
                 }
             }
 
-            if (assignmentNames.isNotEmpty()) {
+            if (homeworkAssignments.isNotEmpty()) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    assignmentNames.forEach { assignmentName ->
-                        AssignmentText(
-                            text = assignmentName,
-                            maxLines = 3,
+                    homeworkAssignments.forEach { assignment ->
+                        AssignmentButton(
+                            text = assignment.assignmentName,
+                            maxLines = 1,
+                            onClickLabel =
+                                stringResource(
+                                    R.string.open_assignment,
+                                    subjectName,
+                                    assignment.assignmentName.trim(),
+                                ),
+                            onClick = { onAssignmentClick(assignment, lesson.subjectName) },
                         )
                     }
                 }
@@ -313,15 +333,20 @@ private fun CompactLessonItem(
             }
         }
 
-        if (marks.isNotEmpty()) {
+        if (gradeAssignments.isNotEmpty()) {
             FlowRow(
                 modifier = Modifier.widthIn(max = 96.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                marks.forEach { mark ->
-                    MarkText(mark = mark)
+                gradeAssignments.forEach { assignment ->
+                    MarkButton(
+                        mark = assignment.mark?.mark ?: return@forEach,
+                        subjectName = subjectName,
+                        assignmentName = assignment.assignmentName.trim(),
+                        onClick = { onAssignmentClick(assignment, lesson.subjectName) },
+                    )
                 }
             }
         }
@@ -353,9 +378,10 @@ private fun TableCell(
 private fun LessonItem(
     lesson: Lesson,
     attachments: Map<Int, List<DiaryAttachment>> = emptyMap(),
+    onAssignmentClick: (Assignment, String) -> Unit = { _, _ -> },
 ) {
     val subjectName = lessonSubjectName(lesson)
-    val marks = lesson.assignments.mapNotNull { it.mark?.mark }
+    val gradeAssignments = lesson.assignments.filter { it.mark != null }
     val attachmentNames = lessonAttachmentNames(lesson, attachments)
 
     Row(
@@ -404,9 +430,19 @@ private fun LessonItem(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             lesson.assignments
-                .filter { it.mark == null && it.assignmentName.isNotBlank() }
+                .filter { it.isHomeworkAssignment() }
                 .forEach { assignment ->
-                    AssignmentText(text = assignment.assignmentName)
+                    AssignmentButton(
+                        text = assignment.assignmentName,
+                        maxLines = 2,
+                        onClickLabel =
+                            stringResource(
+                                R.string.open_assignment,
+                                subjectName,
+                                assignment.assignmentName.trim(),
+                            ),
+                        onClick = { onAssignmentClick(assignment, lesson.subjectName) },
+                    )
                 }
 
             if (attachmentNames.isNotEmpty()) {
@@ -430,43 +466,92 @@ private fun LessonItem(
             verticalArrangement = Arrangement.spacedBy(2.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            marks.forEach { mark ->
-                MarkText(mark = mark)
+            gradeAssignments.forEach { assignment ->
+                MarkButton(
+                    mark = assignment.mark?.mark ?: return@forEach,
+                    subjectName = subjectName,
+                    assignmentName = assignment.assignmentName.trim(),
+                    onClick = { onAssignmentClick(assignment, lesson.subjectName) },
+                )
             }
         }
     }
 }
 
 @Composable
-private fun MarkText(mark: Int) {
-    Text(
-        text = mark.toString(),
-        style =
-            MaterialTheme.typography.titleLarge.copy(
-                fontFamily = googleSansFlex(100f, 500),
-            ),
-        color =
-            if (mark == 2) {
-                MaterialTheme.colorScheme.error
-            } else {
-                MaterialTheme.colorScheme.primary
-            },
-    )
+private fun MarkButton(
+    mark: Int,
+    subjectName: String,
+    assignmentName: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val description =
+        stringResource(
+            R.string.grade_content_description,
+            mark,
+            subjectName,
+            assignmentName,
+        )
+
+    Box(
+        modifier =
+            modifier
+                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                .clip(MaterialTheme.shapes.small)
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = stringResource(R.string.open_grade),
+                    onClick = onClick,
+                )
+                .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = mark.toString(),
+            style =
+                MaterialTheme.typography.titleLarge.copy(
+                    fontFamily = googleSansFlex(100f, 500),
+                ),
+            color =
+                if (mark == 2) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.primary
+                },
+        )
+    }
 }
 
 @Composable
-private fun AssignmentText(
+private fun AssignmentButton(
     text: String,
+    maxLines: Int,
+    onClickLabel: String,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    maxLines: Int = 2,
 ) {
-    Text(
-        text = text.trim(),
-        modifier = modifier,
-        style = MaterialTheme.typography.bodyMedium,
-        maxLines = maxLines,
-        overflow = TextOverflow.Ellipsis,
-    )
+    Box(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 48.dp)
+                .clip(MaterialTheme.shapes.small)
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = onClickLabel,
+                    onClick = onClick,
+                ),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            text = text.trim(),
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+            softWrap = true,
+        )
+    }
 }
 
 @Composable
@@ -501,7 +586,7 @@ private fun getDayName(day: DayOfWeek): String =
     )
 
 @StringRes
-private fun getSubjectStringRes(subjectName: String): Int? =
+internal fun getSubjectStringRes(subjectName: String): Int? =
     when (subjectName.trim().lowercase()) {
         "алгебра" -> {
             R.string.subject_algebra
@@ -579,5 +664,8 @@ private fun getSubjectStringRes(subjectName: String): Int? =
             null
         }
     }
+
+private fun Assignment.isHomeworkAssignment(): Boolean =
+    typeId == AssignmentTypes.HOMEWORK && assignmentName.isNotBlank() && mark == null
 
 private val WIDE_TABLE_MIN_WIDTH = 800.dp
