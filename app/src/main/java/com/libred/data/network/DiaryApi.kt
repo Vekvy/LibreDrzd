@@ -6,8 +6,12 @@ import com.libred.data.model.diary.DiaryAttachmentsRequest
 import com.libred.data.model.diary.DiaryInit
 import com.libred.data.model.diary.DiaryWeek
 import com.libred.data.model.diary.PastAssignment
-import com.libred.data.network.ApiConfig.BASE_API_URL
+import com.libred.data.network.ApiConfig.DIARY_GET_ASSIGNS
+import com.libred.data.network.ApiConfig.DIARY_GET_ATTACHMENTS
+import com.libred.data.network.ApiConfig.DIARY_INIT_URL
 import com.libred.data.network.ApiConfig.DIARY_PAGE_URL
+import com.libred.data.network.ApiConfig.DIARY_PAST_MANDATORY_URL
+import com.libred.data.network.ApiConfig.GET_DIARY_URL
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.HttpRequestBuilder
@@ -25,7 +29,7 @@ class DiaryApi(
 ) {
     suspend fun getInit(at: String): DiaryInit =
         client
-            .get("$BASE_API_URL/student/diary/init") {
+            .get(DIARY_INIT_URL) {
                 diaryHeaders(at)
             }.body()
 
@@ -39,7 +43,7 @@ class DiaryApi(
         withLaAssigns: Boolean,
     ): DiaryWeek =
         client
-            .get("$BASE_API_URL/student/diary") {
+            .get(GET_DIARY_URL) {
                 diaryHeaders(at)
                 parameter("schoolId", schoolId)
                 parameter("studentId", studentId)
@@ -59,7 +63,7 @@ class DiaryApi(
         weekEnd: String,
     ): List<PastAssignment> =
         client
-            .get("$BASE_API_URL/student/diary/pastMandatory") {
+            .get(DIARY_PAST_MANDATORY_URL) {
                 diaryHeaders(at)
                 parameter("schoolId", schoolId)
                 parameter("studentId", studentId)
@@ -74,7 +78,7 @@ class DiaryApi(
         assignmentIds: List<Int>,
     ): List<DiaryAttachmentGroup> =
         client
-            .post("$BASE_API_URL/student/diary/get-attachments") {
+            .post(DIARY_GET_ATTACHMENTS) {
                 diaryHeaders(at)
                 parameter("studentId", studentId)
                 contentType(ContentType.Application.Json)
@@ -87,7 +91,7 @@ class DiaryApi(
         assignmentId: Int,
     ): AssignmentInfo =
         client
-            .get("$BASE_API_URL/student/diary/assigns/$assignmentId") {
+            .get(DIARY_GET_ASSIGNS(assignmentId)) {
                 diaryHeaders(at)
                 parameter("studentId", studentId)
             }.body()

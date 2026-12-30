@@ -12,11 +12,6 @@ data class PasswordHashes(
 object PasswordHasher {
     fun passHash(password: String): String = md5(password)
 
-    fun hash(
-        password: String,
-        salt: String,
-    ): PasswordHashes = fromPassHash(passHash(password), password.length, salt)
-
     fun fromPassHash(
         passHash: String,
         passwordLength: Int,

@@ -6,9 +6,13 @@ import com.libred.data.model.school.SchoolForm
 import com.libred.data.model.school.SchoolLevel
 import com.libred.data.model.school.SchoolOption
 import com.libred.data.model.school.SchoolSelection
-import com.libred.data.network.ApiConfig.BASE_API_URL
 import com.libred.data.network.ApiConfig.DIARY_PAGE_URL
+import com.libred.data.network.ApiConfig.GET_AUTH_DATA_URL
+import com.libred.data.network.ApiConfig.LOGIN_DATA_URL
+import com.libred.data.network.ApiConfig.LOGIN_FORM_URL
+import com.libred.data.network.ApiConfig.LOGIN_URL
 import com.libred.data.network.ApiConfig.MAIN_PAGE_URL
+import com.libred.data.network.ApiConfig.PREPARE_LOGIN_FORM_URL
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.forms.submitForm
@@ -35,7 +39,7 @@ class AuthApi(
     suspend fun getSchoolForm(): SchoolForm {
         val loginData: JsonObject =
             client
-                .get("$BASE_API_URL/logindata") {
+                .get(LOGIN_DATA_URL) {
                     jsonHeaders()
                 }.body()
 
@@ -48,7 +52,7 @@ class AuthApi(
 
         val form: JsonObject =
             client
-                .get("$BASE_API_URL/prepareloginform") {
+                .get(PREPARE_LOGIN_FORM_URL) {
                     jsonHeaders()
                     parameter("cacheVer", cacheVer)
                 }.body()
@@ -80,7 +84,7 @@ class AuthApi(
     ): List<SchoolOption> {
         val response: JsonObject =
             client
-                .get("$BASE_API_URL/loginform") {
+                .get(LOGIN_FORM_URL) {
                     jsonHeaders()
 
                     SchoolLevel.entries.take(level.ordinal + 1).forEach { item ->
@@ -100,7 +104,7 @@ class AuthApi(
         val response: JsonObject =
             client
                 .submitForm(
-                    url = "$BASE_API_URL/auth/getdata",
+                    url = GET_AUTH_DATA_URL,
                 ).body()
 
         return LoginData(
@@ -134,7 +138,7 @@ class AuthApi(
 
         return client
             .submitForm(
-                url = "$BASE_API_URL/login",
+                url = LOGIN_URL,
                 formParameters = formParameters,
             ).body()
     }
@@ -143,9 +147,10 @@ class AuthApi(
         client
             .submitForm(
                 url = MAIN_PAGE_URL,
-                formParameters = Parameters.build {
-                    append("at", at)
-                },
+                formParameters =
+                    Parameters.build {
+                        append("at", at)
+                    },
             ).bodyAsText()
     }
 
@@ -154,10 +159,11 @@ class AuthApi(
             client
                 .submitForm(
                     url = DIARY_PAGE_URL,
-                    formParameters = Parameters.build {
-                        append("at", at)
-                        append("VER", System.currentTimeMillis().toString())
-                    },
+                    formParameters =
+                        Parameters.build {
+                            append("at", at)
+                            append("VER", System.currentTimeMillis().toString())
+                        },
                 ) {
                     header(HttpHeaders.Referrer, MAIN_PAGE_URL)
                 }.bodyAsText()
