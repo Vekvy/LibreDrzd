@@ -60,6 +60,7 @@ private val settingsSectionGroups =
 @Composable
 internal fun SettingsScreen(
     section: SettingsSection?,
+    accountAvailable: Boolean,
     displayName: String,
     username: String,
     onSignOutClick: () -> Unit,
@@ -79,9 +80,31 @@ internal fun SettingsScreen(
     onBackClick: () -> Unit,
 ) {
     val isWide = isWideSettingsLayout()
-    var selectedSection by rememberSaveable { mutableStateOf(section ?: SettingsSection.ACCOUNT) }
+    val sectionGroups =
+        if (accountAvailable) {
+            settingsSectionGroups
+        } else {
+            settingsSectionGroups
+                .map { group -> group.filterNot { it == SettingsSection.ACCOUNT } }
+                .filter { it.isNotEmpty() }
+        }
+    val defaultSection =
+        if (accountAvailable) {
+            SettingsSection.ACCOUNT
+        } else {
+            SettingsSection.APPEARANCE
+        }
+    val allowedSection =
+        section?.takeIf { accountAvailable || it != SettingsSection.ACCOUNT }
+    var selectedSection by rememberSaveable(accountAvailable) {
+        mutableStateOf(allowedSection ?: defaultSection)
+    }
     var explicitSection by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
     var wasWide by rememberSaveable { mutableStateOf(isWide) }
+
+    val activeSelectedSection =
+        selectedSection.takeIf { accountAvailable || it != SettingsSection.ACCOUNT }
+            ?: defaultSection
 
     BackHandler(enabled = isWide, onBack = onBackClick)
 
@@ -99,8 +122,8 @@ internal fun SettingsScreen(
         }
 
         if (!wasWide && isWide) {
-            if (section != null) {
-                selectedSection = section
+            if (allowedSection != null) {
+                selectedSection = allowedSection
             }
             explicitSection = null
         }
@@ -146,7 +169,8 @@ internal fun SettingsScreen(
             onBackClick = onBackClick,
             tabs = {
                 SettingsSectionList(
-                    selectedSection = selectedSection,
+                    groups = sectionGroups,
+                    selectedSection = activeSelectedSection,
                     onClick = { selected ->
                         selectedSection = selected
                         explicitSection = selected
@@ -154,20 +178,21 @@ internal fun SettingsScreen(
                 )
             },
         ) {
-            content(selectedSection)
+            content(activeSelectedSection)
         }
     } else {
         SettingsPage(
-            title = section?.title ?: R.string.settings,
+            title = allowedSection?.title ?: R.string.settings,
             onBackClick = onBackClick,
         ) {
-            if (section == null) {
+            if (allowedSection == null) {
                 SettingsSectionList(
+                    groups = sectionGroups,
                     showDescription = true,
                     onClick = onSectionClick,
                 )
             } else {
-                content(section)
+                content(allowedSection)
             }
         }
     }
@@ -175,6 +200,7 @@ internal fun SettingsScreen(
 
 @Composable
 private fun SettingsSectionList(
+    groups: List<List<SettingsSection>>,
     onClick: (SettingsSection) -> Unit,
     selectedSection: SettingsSection? = null,
     showDescription: Boolean = false,
@@ -182,7 +208,7 @@ private fun SettingsSectionList(
     Column(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        settingsSectionGroups.forEach { group ->
+        groups.forEach { group ->
             SettingsGroup {
                 group.forEachIndexed { index, section ->
                     val selected = section == selectedSection
@@ -232,7 +258,11 @@ private fun SettingsSectionCard(
 @Composable
 internal fun isWideSettingsLayout(): Boolean {
     val density = LocalDensity.current
-    val widthDp = with(density) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val widthDp =
+        with(density) {
+            LocalWindowInfo.current.containerSize.width
+                .toDp()
+        }
 
     return widthDp >= WIDE_SETTINGS_MIN_WIDTH_DP
 }

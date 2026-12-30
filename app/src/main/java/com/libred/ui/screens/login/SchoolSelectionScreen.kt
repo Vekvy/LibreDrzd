@@ -9,8 +9,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -24,13 +24,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
@@ -38,18 +39,20 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.libred.R
+import com.libred.data.error.AppError
 import com.libred.data.model.school.SchoolLevel
 import com.libred.data.model.school.SchoolOption
+import com.libred.ui.components.LoadErrorState
 import com.libred.ui.message
 
 @Composable
@@ -59,6 +62,7 @@ fun SchoolSelectionScreen(
     onSchoolSelected: (SchoolLevel, Int) -> Unit,
     onRetrySchool: () -> Unit,
     onContinueClick: () -> Unit,
+    onSettingsClick: () -> Unit,
 ) {
     Scaffold { innerPadding ->
         Box(Modifier.fillMaxSize()) {
@@ -122,6 +126,27 @@ fun SchoolSelectionScreen(
                         }
                     }
                 }
+            }
+
+            FilledIconButton(
+                onClick = onSettingsClick,
+                modifier =
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(
+                            top = innerPadding.calculateTopPadding() + 12.dp,
+                            end = 16.dp,
+                        ),
+                colors =
+                    IconButtonDefaults.filledIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.settings_fill),
+                    contentDescription = stringResource(R.string.settings),
+                )
             }
 
             AnimatedVisibility(
@@ -264,6 +289,43 @@ private fun SchoolFields(
     onRetrySchool: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val hasLoadedOptions = state.schoolOptions.values.any { it.isNotEmpty() }
+    val schoolError = state.schoolError
+
+    if (schoolError != null && !hasLoadedOptions) {
+        LoadErrorState(
+            title = stringResource(R.string.error_school_load_failed),
+            message =
+                schoolError
+                    .takeUnless { it == AppError.SCHOOL_LOAD_FAILED }
+                    ?.message(),
+            onRetry = onRetrySchool,
+            modifier =
+                modifier.padding(
+                    top = 16.dp,
+                    bottom = 8.dp,
+                ),
+        )
+        return
+    }
+
+    if (!hasLoadedOptions && (state.isRestoring || state.isSchoolLoading)) {
+        Text(
+            text = stringResource(R.string.school_loading),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier =
+                modifier
+                    .fillMaxWidth()
+                    .padding(
+                        top = 32.dp,
+                        bottom = 32.dp,
+                    ),
+        )
+        return
+    }
+
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -297,52 +359,35 @@ private fun SchoolFields(
         }
 
         if (state.isRestoring || state.isSchoolLoading || state.isSchoolBusy) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(18.dp),
-                    strokeWidth = 2.dp,
-                )
-
-                Text(
-                    text =
-                        stringResource(
-                            if (state.isRestoring || state.isSchoolLoading) {
-                                R.string.school_loading
-                            } else {
-                                R.string.school_updating
-                            },
-                        ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            Text(
+                text =
+                    stringResource(
+                        if (state.isRestoring || state.isSchoolLoading) {
+                            R.string.school_loading
+                        } else {
+                            R.string.school_updating
+                        },
+                    ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
+            )
         }
 
-        state.schoolError?.let { error ->
-            Column(
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = error.message(),
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-
-                TextButton(
-                    onClick = onRetrySchool,
-                    enabled = !state.isRestoring && !state.isSchoolLoading,
-                ) {
-                    Text(stringResource(R.string.retry))
-                }
-            }
+        if (schoolError != null) {
+            LoadErrorState(
+                title = stringResource(R.string.error_school_options_load_failed),
+                message =
+                    schoolError
+                        .takeUnless { it == AppError.SCHOOL_OPTIONS_LOAD_FAILED }
+                        ?.message(),
+                onRetry = onRetrySchool,
+                modifier = Modifier.padding(top = 8.dp),
+            )
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SchoolDropdown(
     level: SchoolLevel,

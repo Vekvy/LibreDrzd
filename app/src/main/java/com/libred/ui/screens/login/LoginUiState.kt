@@ -19,9 +19,16 @@ data class LoginUiState(
     val isRestoring: Boolean = true,
     val isLoading: Boolean = false,
     val isLoggedIn: Boolean = false,
+    val restoreError: AppError? = null,
     val error: AppError? = null,
     val schoolError: AppError? = null,
 ) {
+    val showHome: Boolean
+        get() = isLoggedIn || restoreError != null
+
+    val homeActionsEnabled: Boolean
+        get() = isLoggedIn && restoreError == null
+
     val selectedSchool: SchoolSelection?
         get() = SchoolSelection.from(schoolSelected)
 

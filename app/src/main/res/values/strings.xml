@@ -146,10 +146,6 @@
     <string name="assignment_type_tkr">TKR</string>
     <string name="assignment_type_dkr">DKR</string>
 
-    <string name="schedule">Schedule</string>
-    <string name="schedule_description">Class schedule</string>
-    <string name="schedule_action">Go to the schedule</string>
-
     <string name="mail">Mail</string>
     <string name="mail_description">Receive and send mails</string>
     <string name="mail_action">Go to the mail</string>

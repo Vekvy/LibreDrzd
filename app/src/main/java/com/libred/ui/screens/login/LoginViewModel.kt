@@ -7,8 +7,10 @@ import com.libred.data.error.AppError
 import com.libred.data.error.AppException
 import com.libred.data.model.school.SchoolLevel
 import com.libred.data.repository.AuthRepository
+import com.libred.data.repository.SessionRestoreResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,51 +36,85 @@ class LoginViewModel(
             it.copy(
                 isRestoring = true,
                 error = null,
+                schoolError = null,
             )
         }
 
         viewModelScope.launch {
-            val restored =
+            val result =
                 try {
                     authRepository.restoreSession()
                 } catch (e: CancellationException) {
                     throw e
+                } catch (e: AppException) {
+                    SessionRestoreResult.Unavailable(e.error)
                 } catch (e: Exception) {
-                    false
+                    SessionRestoreResult.Unavailable(AppError.UNKNOWN)
                 }
 
-            if (restored) {
-                val savedUsername = authRepository.savedUsername
-                _uiState.update { state ->
-                    state.copy(
-                        isRestoring = false,
-                        isLoggedIn = true,
-                        username =
-                            if (!savedUsername.isNullOrBlank() && state.username.text.isBlank()) {
-                                TextFieldState(savedUsername)
-                            } else {
-                                state.username
-                            },
-                    )
+            when (result) {
+                SessionRestoreResult.Restored -> {
+                    val savedUsername = authRepository.savedUsername
+                    _uiState.update { state ->
+                        state.copy(
+                            isRestoring = false,
+                            isLoggedIn = true,
+                            restoreError = null,
+                            username =
+                                if (!savedUsername.isNullOrBlank() && state.username.text.isBlank()) {
+                                    TextFieldState(savedUsername)
+                                } else {
+                                    state.username
+                                },
+                        )
+                    }
                 }
-                return@launch
-            }
 
-            val savedUsername = authRepository.savedUsername
-            _uiState.update { state ->
-                state.copy(
-                    isRestoring = false,
-                    username =
-                        if (!savedUsername.isNullOrBlank() && state.username.text.isBlank()) {
-                            TextFieldState(savedUsername)
-                        } else {
-                            state.username
-                        },
-                )
-            }
+                is SessionRestoreResult.Unavailable -> {
+                    val savedUsername = authRepository.savedUsername
+                    _uiState.update { state ->
+                        state.copy(
+                            isRestoring = false,
+                            isLoggedIn = false,
+                            restoreError = result.error,
+                            username =
+                                if (!savedUsername.isNullOrBlank() && state.username.text.isBlank()) {
+                                    TextFieldState(savedUsername)
+                                } else {
+                                    state.username
+                                },
+                        )
+                    }
+                }
 
-            loadSchoolForm()
+                SessionRestoreResult.NoSession -> {
+                    val savedUsername = authRepository.savedUsername
+                    _uiState.update { state ->
+                        state.copy(
+                            isRestoring = false,
+                            isLoggedIn = false,
+                            restoreError = null,
+                            username =
+                                if (!savedUsername.isNullOrBlank() && state.username.text.isBlank()) {
+                                    TextFieldState(savedUsername)
+                                } else {
+                                    state.username
+                                },
+                        )
+                    }
+
+                    loadSchoolForm()
+                }
+            }
         }
+    }
+
+    fun retryRestore() {
+        if (_uiState.value.isRestoring) return
+
+        schoolJob?.cancel()
+        cascadeJob?.cancel()
+        restoreOrLoadSchools()
     }
 
     fun loadSchoolForm() {
@@ -226,7 +262,7 @@ class LoginViewModel(
                         selected = selected.toMap(),
                     )
 
-                coroutineContext.ensureActive()
+                currentCoroutineContext().ensureActive()
 
                 val single = items.singleOrNull()
                 selected[next] = single?.id
@@ -241,7 +277,7 @@ class LoginViewModel(
                 field = if (single != null) next else null
             }
 
-            coroutineContext.ensureActive()
+            currentCoroutineContext().ensureActive()
 
             _uiState.update {
                 it.copy(
@@ -273,6 +309,7 @@ class LoginViewModel(
         _uiState.update {
             it.copy(
                 isLoggedIn = false,
+                restoreError = null,
                 isLoading = false,
                 expandedLevel = null,
                 username =
@@ -301,7 +338,10 @@ class LoginViewModel(
             return
         }
 
-        val username = state.username.text.toString().trim()
+        val username =
+            state.username.text
+                .toString()
+                .trim()
         val password = state.password.text.toString()
 
         _uiState.update {
@@ -322,6 +362,7 @@ class LoginViewModel(
                 _uiState.update {
                     it.copy(
                         isLoggedIn = true,
+                        restoreError = null,
                         password = TextFieldState(),
                     )
                 }

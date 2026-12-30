@@ -4,15 +4,16 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import kotlinx.serialization.json.Json
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 
-class EncryptedAuthStorage(context: Context) : AuthStorage {
+class EncryptedAuthStorage(
+    context: Context,
+) : AuthStorage {
     private val prefs =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
@@ -20,6 +21,8 @@ class EncryptedAuthStorage(context: Context) : AuthStorage {
         KeyStore.getInstance(ANDROID_KEYSTORE).apply {
             load(null)
         }
+
+    override fun hasStoredAuth(): Boolean = prefs.contains(PAYLOAD_KEY)
 
     @Synchronized
     override fun load(): StoredAuth? {
@@ -64,8 +67,7 @@ class EncryptedAuthStorage(context: Context) : AuthStorage {
         prefs.edit().remove(PAYLOAD_KEY).apply()
     }
 
-    private fun existingKey(): SecretKey? =
-        (keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.secretKey
+    private fun existingKey(): SecretKey? = (keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.secretKey
 
     private fun getOrCreateKey(): SecretKey =
         existingKey()

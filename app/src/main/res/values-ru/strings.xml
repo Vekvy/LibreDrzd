@@ -145,10 +145,6 @@
     <string name="assignment_type_tkr">ТКР</string>
     <string name="assignment_type_dkr">ДКР</string>
 
-    <string name="schedule">Расписание</string>
-    <string name="schedule_description">Расписание уроков</string>
-    <string name="schedule_action">Перейти к расписанию</string>
-
     <string name="mail">Почта</string>
     <string name="mail_description">Получайте и отправляйте письма</string>
     <string name="mail_action">Войти в почту</string>

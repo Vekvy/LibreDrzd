@@ -58,16 +58,28 @@ fun AppNavGraph(
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = currentBackStackEntry?.destination
 
-    LaunchedEffect(loginState.isLoggedIn, loginState.isRestoring, currentDestination) {
-        if (loginState.isRestoring || !loginState.isLoggedIn) {
+    LaunchedEffect(loginState.showHome, loginState.isRestoring, currentDestination) {
+        if (loginState.isRestoring) {
             return@LaunchedEffect
         }
 
-        if (currentDestination?.hasRoute<Screen.SchoolSelection>() == true ||
-            currentDestination?.hasRoute<Screen.Login>() == true
-        ) {
-            navController.navigate(Screen.Home) {
-                popUpTo(Screen.SchoolSelection) {
+        if (loginState.showHome) {
+            if (currentDestination?.hasRoute<Screen.SchoolSelection>() == true ||
+                currentDestination?.hasRoute<Screen.Login>() == true
+            ) {
+                navController.navigate(Screen.Home) {
+                    popUpTo(Screen.SchoolSelection) {
+                        inclusive = true
+                    }
+                    launchSingleTop = true
+                }
+            }
+            return@LaunchedEffect
+        }
+
+        if (currentDestination?.hasRoute<Screen.Home>() == true) {
+            navController.navigate(Screen.SchoolSelection) {
+                popUpTo(Screen.Home) {
                     inclusive = true
                 }
                 launchSingleTop = true
@@ -96,10 +108,19 @@ fun AppNavGraph(
         }
     }
 
+    val startDestination =
+        remember(container) {
+            if (container.authRepository.hasStoredAuth()) {
+                Screen.Home
+            } else {
+                Screen.SchoolSelection
+            }
+        }
+
     // TODO: expressive animation
     NavHost(
         navController = navController,
-        startDestination = Screen.SchoolSelection,
+        startDestination = startDestination,
     ) {
         composable<Screen.SchoolSelection> {
             SchoolSelectionScreen(
@@ -110,6 +131,11 @@ fun AppNavGraph(
                 onContinueClick = {
                     if (loginState.canContinue) {
                         navController.navigate(Screen.Login)
+                    }
+                },
+                onSettingsClick = {
+                    navController.navigate(Screen.Settings) {
+                        launchSingleTop = true
                     }
                 },
             )
@@ -127,6 +153,10 @@ fun AppNavGraph(
 
         composable<Screen.Home> {
             HomeScreen(
+                restoreError = loginState.restoreError,
+                isRestoring = loginState.isRestoring,
+                actionsEnabled = loginState.homeActionsEnabled,
+                onRetryRestore = loginViewModel::retryRestore,
                 onDiaryClick = {
                     navController.navigate(Screen.Diary)
                 },
@@ -139,6 +169,7 @@ fun AppNavGraph(
         composable<Screen.Settings> {
             SettingsDestination(
                 section = null,
+                accountAvailable = loginState.showHome,
                 navController = navController,
                 container = container,
                 themeMode = themeMode,
@@ -152,6 +183,7 @@ fun AppNavGraph(
         composable<Screen.Account> {
             SettingsDestination(
                 section = SettingsSection.ACCOUNT,
+                accountAvailable = loginState.showHome,
                 navController = navController,
                 container = container,
                 themeMode = themeMode,
@@ -165,6 +197,7 @@ fun AppNavGraph(
         composable<Screen.Appearance> {
             SettingsDestination(
                 section = SettingsSection.APPEARANCE,
+                accountAvailable = loginState.showHome,
                 navController = navController,
                 container = container,
                 themeMode = themeMode,
@@ -178,6 +211,7 @@ fun AppNavGraph(
         composable<Screen.About> {
             SettingsDestination(
                 section = SettingsSection.ABOUT,
+                accountAvailable = loginState.showHome,
                 navController = navController,
                 container = container,
                 themeMode = themeMode,
@@ -222,6 +256,7 @@ fun AppNavGraph(
 @Composable
 private fun SettingsDestination(
     section: SettingsSection?,
+    accountAvailable: Boolean,
     navController: NavHostController,
     container: AppContainer,
     themeMode: ThemeMode,
@@ -235,6 +270,7 @@ private fun SettingsDestination(
 
     SettingsScreen(
         section = section,
+        accountAvailable = accountAvailable,
         displayName = container.authRepository.studentName.orEmpty(),
         username = container.authRepository.savedUsername.orEmpty(),
         onSignOutClick = container.authRepository::expireSession,

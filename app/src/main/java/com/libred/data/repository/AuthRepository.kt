@@ -21,6 +21,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+sealed interface SessionRestoreResult {
+    data object Restored : SessionRestoreResult
+
+    data object NoSession : SessionRestoreResult
+
+    data class Unavailable(
+        val error: AppError,
+    ) : SessionRestoreResult
+}
+
 class AuthRepository(
     private val authApi: AuthApi,
     private val diaryApi: DiaryApi,
@@ -49,9 +59,11 @@ class AuthRepository(
                     ?: savedUsername?.takeIf { it.isNotBlank() }
             }
 
-    suspend fun restoreSession(): Boolean =
+    fun hasStoredAuth(): Boolean = storage.hasStoredAuth()
+
+    suspend fun restoreSession(): SessionRestoreResult =
         authMutex.withLock {
-            val stored = storage.load() ?: return@withLock false
+            val stored = storage.load() ?: return@withLock SessionRestoreResult.NoSession
 
             synchronized(stateLock) {
                 savedUsername = stored.username
@@ -63,7 +75,7 @@ class AuthRepository(
                     session = stored.session
                     _sessionExpired.value = false
                 }
-                return@withLock true
+                return@withLock SessionRestoreResult.Restored
             }
 
             synchronized(stateLock) {
@@ -80,16 +92,18 @@ class AuthRepository(
                     school = stored.school,
                     expectedEpoch = expectedEpoch,
                 )
-                true
+                SessionRestoreResult.Restored
             } catch (e: CancellationException) {
                 throw e
             } catch (e: AppException) {
                 if (e.error == AppError.INVALID_CREDENTIALS) {
                     invalidateSession(clearCredentials = true)
+                    SessionRestoreResult.NoSession
+                } else {
+                    SessionRestoreResult.Unavailable(e.error)
                 }
-                false
             } catch (e: Exception) {
-                false
+                SessionRestoreResult.Unavailable(AppError.UNKNOWN)
             }
         }
 
@@ -317,6 +331,7 @@ class AuthRepository(
     fun expireSession() {
         synchronized(stateLock) {
             invalidateSessionLocked(clearCredentials = true)
+            _sessionExpired.value = true
         }
     }
 
