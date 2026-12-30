@@ -10,49 +10,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.libred.R
-
-@Composable
-private fun SettingsTopBar(
-    @StringRes title: Int,
-    onBackClick: () -> Unit,
-) {
-    TopAppBar(
-        navigationIcon = {
-            FilledIconButton(
-                onClick = onBackClick,
-                colors =
-                    IconButtonDefaults.filledIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.arrow_back_rtl),
-                    contentDescription = stringResource(R.string.back),
-                )
-            }
-        },
-        title = {
-            Text(
-                text = stringResource(title),
-            )
-        },
-    )
-}
+import com.libred.ui.components.AppTopBar
 
 @Composable
 internal fun SettingsPage(
@@ -62,8 +28,8 @@ internal fun SettingsPage(
 ) {
     Scaffold(
         topBar = {
-            SettingsTopBar(
-                title = title,
+            AppTopBar(
+                title = { Text(stringResource(title)) },
                 onBackClick = onBackClick,
             )
         },
@@ -89,8 +55,8 @@ internal fun SettingsSplitPage(
 ) {
     Scaffold(
         topBar = {
-            SettingsTopBar(
-                title = title,
+            AppTopBar(
+                title = { Text(stringResource(title)) },
                 onBackClick = onBackClick,
             )
         },

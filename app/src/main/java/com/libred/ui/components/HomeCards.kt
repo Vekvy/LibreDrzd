@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
@@ -74,6 +75,7 @@ fun HomeCard(
     @StringRes description: Int? = null,
     @StringRes actionDescription: Int,
     badgeCount: Int = 0,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     val topHeight = 120.dp
@@ -122,7 +124,10 @@ fun HomeCard(
             )
 
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .alpha(if (enabled) 1f else 0.45f),
             verticalArrangement = Arrangement.spacedBy(cardSpacing),
         ) {
             Box(
@@ -132,7 +137,7 @@ fun HomeCard(
                         .height(topHeight)
                         .clip(topShape)
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .clickable(onClick = onClick),
+                        .clickable(enabled = enabled, onClick = onClick),
             ) {
                 Box(
                     modifier =
@@ -174,7 +179,7 @@ fun HomeCard(
                         .height(bottomHeight)
                         .clip(bottomShape)
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .clickable(onClick = onClick)
+                        .clickable(enabled = enabled, onClick = onClick)
                         .padding(
                             start = bottomStartPadding,
                             end = bottomEndPadding,
@@ -202,6 +207,7 @@ fun HomeCard(
 
                 FilledIconButton(
                     onClick = onClick,
+                    enabled = enabled,
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.arrow_forward_rtl),
