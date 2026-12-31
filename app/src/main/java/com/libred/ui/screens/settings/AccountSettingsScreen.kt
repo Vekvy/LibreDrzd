@@ -36,7 +36,7 @@ internal fun AccountSettingsContent(
     SettingsGroup {
         SettingsIconCard(
             icon = R.drawable.account_circle_fill,
-            iconTone = SettingsIconTone.RED,
+            iconTone = SettingsIconTone.PINK,
             title = title,
             description = description,
             type = SettingsCardType.SINGLE,

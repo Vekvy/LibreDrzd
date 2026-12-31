@@ -35,7 +35,7 @@ internal enum class SettingsSection(
         title = R.string.settings_account,
         description = R.string.settings_account_description,
         icon = R.drawable.account_circle_fill,
-        iconTone = SettingsIconTone.RED,
+        iconTone = SettingsIconTone.PINK,
     ),
     APPEARANCE(
         title = R.string.settings_appearance,
@@ -52,7 +52,7 @@ internal enum class SettingsSection(
     ABOUT(
         title = R.string.settings_about,
         description = R.string.settings_about_description,
-        icon = R.drawable.info_fill,
+        icon = R.drawable.book_ribbon_fill,
         iconTone = SettingsIconTone.GRAY,
     ),
 }

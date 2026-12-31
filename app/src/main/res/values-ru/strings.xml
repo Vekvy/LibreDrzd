@@ -18,7 +18,7 @@
     <string name="mail_page_size_option">%1$d писем</string>
     <string name="settings_about">О приложении</string>
     <string name="settings_about_description">Версия и информация</string>
-    <string name="settings_about_app_description">Дневник и расписание</string>
+    <string name="settings_about_app_description">Дневник</string>
     <string name="settings_about_version">Версия</string>
     <string name="settings_theme">Тема</string>
     <string name="settings_color">Цвет</string>
