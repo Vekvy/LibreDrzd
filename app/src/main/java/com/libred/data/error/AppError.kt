@@ -7,9 +7,9 @@ import io.ktor.client.plugins.ResponseException
 import io.ktor.network.sockets.SocketTimeoutException
 import io.ktor.serialization.ContentConvertException
 import io.ktor.serialization.JsonConvertException
-import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerializationException
+import java.io.IOException
 
 enum class AppError {
     INVALID_CREDENTIALS,
@@ -52,7 +52,6 @@ fun Throwable.toAppException(
 
         is SerializationException,
         is ContentConvertException,
-        is JsonConvertException,
         is NoTransformationFoundException,
         -> AppException(AppError.INVALID_RESPONSE, cause = this)
 

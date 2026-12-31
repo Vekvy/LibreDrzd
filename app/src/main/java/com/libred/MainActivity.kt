@@ -21,17 +21,23 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
         setContent {
             val themeMode by
-                appViewModel.container.settingsRepository.themeMode.collectAsStateWithLifecycle()
+                appViewModel.container.settingsRepository.themeMode
+                    .collectAsStateWithLifecycle()
             val dynamicColor by
-                appViewModel.container.settingsRepository.dynamicColor.collectAsStateWithLifecycle()
+                appViewModel.container.settingsRepository.dynamicColor
+                    .collectAsStateWithLifecycle()
             val hue by
-                appViewModel.container.settingsRepository.hue.collectAsStateWithLifecycle()
+                appViewModel.container.settingsRepository.hue
+                    .collectAsStateWithLifecycle()
             val paletteStyle by
-                appViewModel.container.settingsRepository.paletteStyle.collectAsStateWithLifecycle()
+                appViewModel.container.settingsRepository.paletteStyle
+                    .collectAsStateWithLifecycle()
             val materialStyle by
-                appViewModel.container.settingsRepository.materialStyle.collectAsStateWithLifecycle()
+                appViewModel.container.settingsRepository.materialStyle
+                    .collectAsStateWithLifecycle()
             val darkTheme =
                 when (themeMode) {
                     ThemeMode.SYSTEM -> isSystemInDarkTheme()

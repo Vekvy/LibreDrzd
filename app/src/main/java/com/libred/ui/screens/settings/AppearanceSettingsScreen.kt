@@ -33,6 +33,7 @@ import com.libred.ui.components.SettingsSwitchCard
 import com.libred.ui.components.settingsCardType
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 internal fun AppearanceSettingsContent(
@@ -64,7 +65,7 @@ internal fun AppearanceSettingsContent(
 
     LaunchedEffect(previewHue) {
         if (previewHue != hue) {
-            delay(HUE_PREVIEW_DEBOUNCE_MS)
+            delay(HUE_PREVIEW_DEBOUNCE_MS.milliseconds)
             onHueChange(previewHue)
         }
     }
