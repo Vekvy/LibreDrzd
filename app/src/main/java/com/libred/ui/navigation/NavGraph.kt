@@ -49,7 +49,7 @@ fun AppNavGraph(
 
     val diaryFactory =
         remember {
-            DiaryViewModelFactory(container.diaryRepository)
+            DiaryViewModelFactory(container.diaryRepository, container.attachmentStore)
         }
 
     val loginViewModel: LoginViewModel = viewModel(factory = loginFactory)
@@ -248,6 +248,13 @@ fun AppNavGraph(
                 },
                 onAssignmentDismiss = diaryViewModel::dismissAssignment,
                 onAssignmentRetry = diaryViewModel::retryAssignment,
+                onAttachmentClick = diaryViewModel::openAttachments,
+                onAttachmentDismiss = diaryViewModel::dismissAttachments,
+                onAttachmentDownload = diaryViewModel::downloadAttachment,
+                onAttachmentPreview = diaryViewModel::previewAttachment,
+                onAttachmentPreviewDismiss = diaryViewModel::dismissAttachmentPreview,
+                onAttachmentPermissionDenied = diaryViewModel::reportAttachmentPermissionDenied,
+                onAttachmentNoticeConsumed = diaryViewModel::consumeAttachmentNotice,
             )
         }
     }

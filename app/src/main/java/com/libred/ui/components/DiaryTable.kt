@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -20,6 +21,7 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -41,6 +44,7 @@ import com.libred.data.model.diary.AssignmentTypes
 import com.libred.data.model.diary.DiaryAttachment
 import com.libred.data.model.diary.Lesson
 import com.libred.data.model.diary.WeekDay
+import com.libred.data.storage.displayName
 import com.libred.ui.theme.googleSansFlex
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -51,6 +55,7 @@ fun DaySection(
     day: WeekDay,
     attachments: Map<Int, List<DiaryAttachment>> = emptyMap(),
     onAssignmentClick: (Assignment, String) -> Unit = { _, _ -> },
+    onAttachmentClick: (List<DiaryAttachment>) -> Unit = {},
 ) {
     val date =
         remember(day.date) {
@@ -117,12 +122,14 @@ fun DaySection(
                         attachments = attachments,
                         tableWidth = maxOf(maxWidth, WIDE_TABLE_MIN_WIDTH),
                         onAssignmentClick = onAssignmentClick,
+                        onAttachmentClick = onAttachmentClick,
                     )
                 } else {
                     CompactLessonTable(
                         day = day,
                         attachments = attachments,
                         onAssignmentClick = onAssignmentClick,
+                        onAttachmentClick = onAttachmentClick,
                     )
                 }
             }
@@ -136,6 +143,7 @@ private fun WideLessonTable(
     attachments: Map<Int, List<DiaryAttachment>>,
     tableWidth: Dp,
     onAssignmentClick: (Assignment, String) -> Unit,
+    onAttachmentClick: (List<DiaryAttachment>) -> Unit,
 ) {
     Box(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -181,6 +189,7 @@ private fun WideLessonTable(
                     lesson = lesson,
                     attachments = attachments,
                     onAssignmentClick = onAssignmentClick,
+                    onAttachmentClick = onAttachmentClick,
                 )
 
                 if (index != day.lessons.lastIndex) {
@@ -199,6 +208,7 @@ private fun CompactLessonTable(
     day: WeekDay,
     attachments: Map<Int, List<DiaryAttachment>>,
     onAssignmentClick: (Assignment, String) -> Unit,
+    onAttachmentClick: (List<DiaryAttachment>) -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -208,6 +218,7 @@ private fun CompactLessonTable(
                 lesson = lesson,
                 attachments = attachments,
                 onAssignmentClick = onAssignmentClick,
+                onAttachmentClick = onAttachmentClick,
             )
 
             if (index != day.lessons.lastIndex) {
@@ -225,11 +236,12 @@ private fun CompactLessonItem(
     lesson: Lesson,
     attachments: Map<Int, List<DiaryAttachment>> = emptyMap(),
     onAssignmentClick: (Assignment, String) -> Unit = { _, _ -> },
+    onAttachmentClick: (List<DiaryAttachment>) -> Unit = {},
 ) {
     val subjectName = lessonSubjectName(lesson)
     val gradeAssignments = lesson.assignments.filter { it.mark != null }
     val homeworkAssignments = lesson.assignments.filter { it.isHomeworkAssignment() }
-    val attachmentNames = lessonAttachmentNames(lesson, attachments)
+    val lessonAttachments = lessonAttachments(lesson, attachments)
 
     Row(
         modifier =
@@ -278,24 +290,37 @@ private fun CompactLessonItem(
                     }
                 }
 
-                Column(
+                Row(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = subjectName,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-
-                    if (lesson.room.isNotBlank()) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
                         Text(
-                            text = stringResource(R.string.classroom, lesson.room),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
+                            text = subjectName,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
+                        )
+
+                        if (lesson.room.isNotBlank()) {
+                            Text(
+                                text = stringResource(R.string.classroom, lesson.room),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+
+                    if (lessonAttachments.isNotEmpty()) {
+                        AttachmentIconButton(
+                            attachments = lessonAttachments,
+                            onClick = { onAttachmentClick(lessonAttachments) },
                         )
                     }
                 }
@@ -317,19 +342,10 @@ private fun CompactLessonItem(
                                     assignment.assignmentName.trim(),
                                 ),
                             onClick = { onAssignmentClick(assignment, lesson.subjectName) },
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }
-            }
-
-            if (attachmentNames.isNotEmpty()) {
-                Text(
-                    text = stringResource(R.string.attachment, attachmentNames.joinToString()),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
             }
         }
 
@@ -379,10 +395,15 @@ private fun LessonItem(
     lesson: Lesson,
     attachments: Map<Int, List<DiaryAttachment>> = emptyMap(),
     onAssignmentClick: (Assignment, String) -> Unit = { _, _ -> },
+    onAttachmentClick: (List<DiaryAttachment>) -> Unit = {},
 ) {
     val subjectName = lessonSubjectName(lesson)
     val gradeAssignments = lesson.assignments.filter { it.mark != null }
-    val attachmentNames = lessonAttachmentNames(lesson, attachments)
+    val homeworkAssignments = lesson.assignments.filter { it.isHomeworkAssignment() }
+    val homeworkAttachments =
+        homeworkAssignments.flatMap { assignment -> attachmentsForAssignment(assignment, attachments) }
+    val remainingAttachments =
+        lessonAttachments(lesson, attachments).filterNot { it in homeworkAttachments }
 
     Row(
         modifier =
@@ -429,9 +450,14 @@ private fun LessonItem(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            lesson.assignments
-                .filter { it.isHomeworkAssignment() }
-                .forEach { assignment ->
+            homeworkAssignments.forEach { assignment ->
+                val assignmentAttachments = attachmentsForAssignment(assignment, attachments)
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     AssignmentButton(
                         text = assignment.assignmentName,
                         maxLines = 2,
@@ -442,17 +468,28 @@ private fun LessonItem(
                                 assignment.assignmentName.trim(),
                             ),
                         onClick = { onAssignmentClick(assignment, lesson.subjectName) },
+                        modifier = Modifier.weight(1f),
+                    )
+
+                    if (assignmentAttachments.isNotEmpty()) {
+                        AttachmentIconButton(
+                            attachments = assignmentAttachments,
+                            onClick = { onAttachmentClick(assignmentAttachments) },
+                        )
+                    }
+                }
+            }
+
+            if (remainingAttachments.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    AttachmentIconButton(
+                        attachments = remainingAttachments,
+                        onClick = { onAttachmentClick(remainingAttachments) },
                     )
                 }
-
-            if (attachmentNames.isNotEmpty()) {
-                Text(
-                    text = stringResource(R.string.attachment, attachmentNames.joinToString()),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
             }
         }
 
@@ -497,14 +534,13 @@ private fun MarkButton(
     Box(
         modifier =
             modifier
-                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                .defaultMinSize(minWidth = 18.dp, minHeight = 32.dp)
                 .clip(MaterialTheme.shapes.small)
                 .clickable(
                     role = Role.Button,
                     onClickLabel = stringResource(R.string.open_grade),
                     onClick = onClick,
-                )
-                .semantics { contentDescription = description },
+                ).semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -534,8 +570,7 @@ private fun AssignmentButton(
     Box(
         modifier =
             modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = 48.dp)
+                .defaultMinSize(minHeight = 24.dp)
                 .clip(MaterialTheme.shapes.small)
                 .clickable(
                     role = Role.Button,
@@ -561,15 +596,58 @@ private fun lessonSubjectName(lesson: Lesson): String {
     return subjectRes?.let { stringResource(it) } ?: lesson.subjectName
 }
 
-private fun lessonAttachmentNames(
+@Composable
+private fun AttachmentIconButton(
+    attachments: List<DiaryAttachment>,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val description =
+        stringResource(
+            R.string.open_attachments,
+            attachments.joinToString(", ") { attachment -> attachment.displayName() },
+        )
+
+    Box(
+        modifier =
+            modifier
+                .size(32.dp)
+                .clip(MaterialTheme.shapes.small)
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = description,
+                    onClick = onClick,
+                ).semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.attach_file),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+private fun lessonAttachments(
     lesson: Lesson,
     attachments: Map<Int, List<DiaryAttachment>>,
-): List<String> =
+): List<DiaryAttachment> =
     lesson.assignments
         .flatMap { assignment -> attachments[assignment.id].orEmpty() }
-        .map { attachment -> attachment.originalFileName ?: attachment.name }
-        .filter { name -> name.isNotBlank() }
-        .distinct()
+        .distinctBy { attachment ->
+            listOf(attachment.id, attachment.name, attachment.originalFileName)
+        }
+
+private fun attachmentsForAssignment(
+    assignment: Assignment,
+    attachments: Map<Int, List<DiaryAttachment>>,
+): List<DiaryAttachment> =
+    attachments[assignment.id]
+        .orEmpty()
+        .distinctBy { attachment ->
+            listOf(attachment.id, attachment.name, attachment.originalFileName)
+        }
 
 @Composable
 private fun getDayName(day: DayOfWeek): String =
@@ -665,7 +743,6 @@ internal fun getSubjectStringRes(subjectName: String): Int? =
         }
     }
 
-private fun Assignment.isHomeworkAssignment(): Boolean =
-    typeId == AssignmentTypes.HOMEWORK && assignmentName.isNotBlank() && mark == null
+private fun Assignment.isHomeworkAssignment(): Boolean = typeId == AssignmentTypes.HOMEWORK && assignmentName.isNotBlank() && mark == null
 
 private val WIDE_TABLE_MIN_WIDTH = 800.dp

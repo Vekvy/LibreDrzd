@@ -98,6 +98,10 @@
     <string name="error_session_expired">Session expired. Sign in again.</string>
     <string name="error_diary_load_failed">Could not load the diary. Try again.</string>
     <string name="error_assignment_load_failed">Could not load the assignment. Try again.</string>
+    <string name="error_attachment_load_failed">Could not load the attachment. Try again.</string>
+    <string name="error_attachment_save_failed">Could not save the file</string>
+    <string name="error_attachment_preview_failed">Could not open a preview: no compatible app found</string>
+    <string name="error_attachment_permission_required">Allow storage access to save the file</string>
     <string name="error_unknown">Something went wrong. Try again.</string>
 
     <string name="diary">Diary</string>
@@ -112,7 +116,15 @@
     <string name="current_week">Current week</string>
     <string name="next_week">Next week</string>
     <string name="past_mandatory">Overdue assignments</string>
-    <string name="attachment">Attachment: %1$s</string>
+    <string name="attachment_info">Attachment</string>
+    <string name="attachment_name">Name</string>
+    <string name="attachment_original_name">File name</string>
+    <string name="attachment_description">Description</string>
+    <string name="attachment_id">ID</string>
+    <string name="attachment_preview">Preview</string>
+    <string name="attachment_download">Download</string>
+    <string name="attachment_saved">Saved to %1$s</string>
+    <string name="open_attachments">Open attachments: %1$s</string>
     <string name="open_assignment">Open assignment %1$s: %2$s</string>
     <string name="open_grade">Open grade details</string>
     <string name="grade_content_description">Grade %1$d in %2$s: %3$s</string>

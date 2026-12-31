@@ -5,8 +5,10 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class DiaryAttachment(
-    val name: String,
+    val id: Int = 0,
+    val name: String = "",
     val originalFileName: String? = null,
+    val description: String? = null,
 )
 
 @Serializable

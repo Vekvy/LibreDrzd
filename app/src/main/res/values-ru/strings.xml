@@ -97,6 +97,10 @@
     <string name="error_session_expired">Сессия истекла. Войдите снова.</string>
     <string name="error_diary_load_failed">Не удалось загрузить дневник. Попробуйте снова.</string>
     <string name="error_assignment_load_failed">Не удалось загрузить задание. Попробуйте снова.</string>
+    <string name="error_attachment_load_failed">Не удалось загрузить вложение. Попробуйте снова.</string>
+    <string name="error_attachment_save_failed">Не удалось сохранить файл</string>
+    <string name="error_attachment_preview_failed">Не удалось открыть предпросмотр: нет подходящего приложения</string>
+    <string name="error_attachment_permission_required">Разрешите доступ к памяти, чтобы сохранить файл</string>
     <string name="error_unknown">Что-то пошло не так. Попробуйте снова.</string>
 
     <string name="diary">Дневник</string>
@@ -111,7 +115,15 @@
     <string name="current_week">Текущая неделя</string>
     <string name="next_week">Следующая неделя</string>
     <string name="past_mandatory">Просроченные задания</string>
-    <string name="attachment">Вложение: %1$s</string>
+    <string name="attachment_info">Вложение</string>
+    <string name="attachment_name">Название</string>
+    <string name="attachment_original_name">Имя файла</string>
+    <string name="attachment_description">Описание</string>
+    <string name="attachment_id">ID</string>
+    <string name="attachment_preview">Предпросмотр</string>
+    <string name="attachment_download">Скачать</string>
+    <string name="attachment_saved">Сохранено в %1$s</string>
+    <string name="open_attachments">Открыть вложения: %1$s</string>
     <string name="open_assignment">Открыть задание %1$s: %2$s</string>
     <string name="open_grade">Открыть информацию об оценке</string>
     <string name="grade_content_description">Оценка %1$d по предмету %2$s: %3$s</string>

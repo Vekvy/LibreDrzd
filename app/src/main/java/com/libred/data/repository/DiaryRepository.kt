@@ -29,6 +29,14 @@ class DiaryRepository(
             )
         }
 
+    suspend fun loadAttachment(attachmentId: Int): DiaryApi.AttachmentDownload =
+        authRepository.withAuthorizedSession(AppError.ATTACHMENT_LOAD_FAILED) { session ->
+            diaryApi.downloadAttachment(
+                at = session.at,
+                attachmentId = attachmentId,
+            )
+        }
+
     private suspend fun loadDiaryOnce(
         session: AuthSession,
         weekOffset: Int,

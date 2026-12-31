@@ -20,6 +20,10 @@ fun AppError.messageRes(): Int =
         AppError.SESSION_EXPIRED -> R.string.error_session_expired
         AppError.DIARY_LOAD_FAILED -> R.string.error_diary_load_failed
         AppError.ASSIGNMENT_LOAD_FAILED -> R.string.error_assignment_load_failed
+        AppError.ATTACHMENT_LOAD_FAILED -> R.string.error_attachment_load_failed
+        AppError.ATTACHMENT_SAVE_FAILED -> R.string.error_attachment_save_failed
+        AppError.ATTACHMENT_PREVIEW_FAILED -> R.string.error_attachment_preview_failed
+        AppError.ATTACHMENT_PERMISSION_REQUIRED -> R.string.error_attachment_permission_required
         AppError.UNKNOWN -> R.string.error_unknown
     }
 

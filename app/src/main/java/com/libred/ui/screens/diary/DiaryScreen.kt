@@ -1,5 +1,11 @@
 package com.libred.ui.screens.diary
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -23,7 +29,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -32,32 +37,37 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.libred.R
 import com.libred.data.error.AppError
 import com.libred.data.model.diary.Assignment
+import com.libred.data.model.diary.DiaryAttachment
 import com.libred.data.model.diary.DiaryData
 import com.libred.data.model.diary.DiaryWeek
 import com.libred.data.model.diary.PastAssignment
+import com.libred.ui.components.AppTopBar
 import com.libred.ui.components.DaySection
+import com.libred.ui.components.LoadErrorState
 import com.libred.ui.message
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -74,13 +84,70 @@ fun DiaryScreen(
     onPastAssignmentClick: (PastAssignment) -> Unit,
     onAssignmentDismiss: () -> Unit,
     onAssignmentRetry: () -> Unit,
+    onAttachmentClick: (List<DiaryAttachment>) -> Unit,
+    onAttachmentDismiss: () -> Unit,
+    onAttachmentDownload: (DiaryAttachment) -> Unit,
+    onAttachmentPreview: (DiaryAttachment) -> Unit,
+    onAttachmentPreviewDismiss: () -> Unit,
+    onAttachmentPermissionDenied: () -> Unit,
+    onAttachmentNoticeConsumed: () -> Unit,
 ) {
+    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val errorText = state.error?.message()
+    var pendingDownload by remember { mutableStateOf<DiaryAttachment?>(null) }
+    val storagePermissionLauncher =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.RequestPermission(),
+        ) { granted ->
+            val attachment = pendingDownload
+            pendingDownload = null
+
+            if (granted && attachment != null) {
+                onAttachmentDownload(attachment)
+            } else if (!granted) {
+                onAttachmentPermissionDenied()
+            }
+        }
+    val onDownloadClick: (DiaryAttachment) -> Unit = { attachment ->
+        val needsStoragePermission =
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                ) != PackageManager.PERMISSION_GRANTED
+
+        if (needsStoragePermission) {
+            pendingDownload = attachment
+            storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        } else {
+            onAttachmentDownload(attachment)
+        }
+    }
 
     LaunchedEffect(errorText, state.data) {
         if (state.data != null && errorText != null) {
             snackbarHostState.showSnackbar(errorText)
+        }
+    }
+
+    val savedLocation =
+        (state.attachmentDialog?.notice as? AttachmentNotice.Saved)?.location
+    val savedMessage =
+        if (savedLocation != null) {
+            stringResource(R.string.attachment_saved, savedLocation)
+        } else {
+            null
+        }
+    LaunchedEffect(savedLocation) {
+        if (savedLocation != null) {
+            Toast
+                .makeText(
+                    context,
+                    savedMessage,
+                    Toast.LENGTH_LONG,
+                ).show()
+            onAttachmentNoticeConsumed()
         }
     }
 
@@ -89,27 +156,9 @@ fun DiaryScreen(
             SnackbarHost(snackbarHostState)
         },
         topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    FilledIconButton(
-                        onClick = { onBackClick() },
-                        colors =
-                            IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            ),
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.arrow_back_rtl),
-                            contentDescription = stringResource(R.string.back),
-                        )
-                    }
-                },
-                title = {
-                    Text(
-                        text = stringResource(R.string.diary),
-                    )
-                },
+            AppTopBar(
+                title = { Text(stringResource(R.string.diary)) },
+                onBackClick = onBackClick,
                 subtitle = {
                     AnimatedContent(
                         targetState = state.data?.week,
@@ -147,6 +196,7 @@ fun DiaryScreen(
                         data = state.data,
                         onAssignmentClick = onAssignmentClick,
                         onPastAssignmentClick = onPastAssignmentClick,
+                        onAttachmentClick = onAttachmentClick,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -236,6 +286,22 @@ fun DiaryScreen(
             onRetry = onAssignmentRetry,
         )
     }
+
+    state.attachmentDialog?.let { dialogState ->
+        AttachmentInfoDialog(
+            state = dialogState,
+            onDismiss = onAttachmentDismiss,
+            onDownload = onDownloadClick,
+            onPreview = onAttachmentPreview,
+        )
+    }
+
+    state.attachmentPreview?.let { previewState ->
+        AttachmentPreviewDialog(
+            preview = previewState,
+            onDismiss = onAttachmentPreviewDismiss,
+        )
+    }
 }
 
 @Composable
@@ -243,6 +309,7 @@ private fun DiaryContent(
     data: DiaryData,
     onAssignmentClick: (Assignment, String) -> Unit,
     onPastAssignmentClick: (PastAssignment) -> Unit,
+    onAttachmentClick: (List<DiaryAttachment>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     AnimatedContent(
@@ -260,10 +327,10 @@ private fun DiaryContent(
             (
                 fadeIn(tween(300)) +
                     slideInHorizontally(tween(300)) { fullWidth -> direction * fullWidth / 4 }
-                ) togetherWith (
+            ) togetherWith (
                 fadeOut(tween(300)) +
                     slideOutHorizontally(tween(300)) { fullWidth -> -direction * fullWidth / 4 }
-                )
+            )
         },
         label = "diaryWeekTransition",
     ) { weekData ->
@@ -271,6 +338,7 @@ private fun DiaryContent(
             data = weekData,
             onAssignmentClick = onAssignmentClick,
             onPastAssignmentClick = onPastAssignmentClick,
+            onAttachmentClick = onAttachmentClick,
             modifier = Modifier.fillMaxSize(),
         )
     }
@@ -281,6 +349,7 @@ private fun DiaryWeekList(
     data: DiaryData,
     onAssignmentClick: (Assignment, String) -> Unit,
     onPastAssignmentClick: (PastAssignment) -> Unit,
+    onAttachmentClick: (List<DiaryAttachment>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val todayIndex =
@@ -334,6 +403,7 @@ private fun DiaryWeekList(
                     day = day,
                     attachments = data.attachments,
                     onAssignmentClick = onAssignmentClick,
+                    onAttachmentClick = onAttachmentClick,
                 )
             }
         }
@@ -425,8 +495,7 @@ private fun PastMandatoryItem(
                     enabled = assignment.id > 0,
                     role = Role.Button,
                     onClick = onClick,
-                )
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                ).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(
@@ -465,28 +534,15 @@ private fun DiaryError(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier.padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(
-            text = stringResource(R.string.diary_load_error),
-            style = MaterialTheme.typography.titleMedium,
-        )
-
-        if (error != null) {
-            Text(
-                text = error.message(),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
-
-        Button(onClick = onRetry) {
-            Text(stringResource(R.string.retry))
-        }
-    }
+    LoadErrorState(
+        title = stringResource(R.string.diary_load_error),
+        message =
+            error
+                ?.takeUnless { it == AppError.DIARY_LOAD_FAILED }
+                ?.message(),
+        onRetry = onRetry,
+        modifier = modifier,
+    )
 }
 
 private fun formatDate(isoDateTime: String): String =

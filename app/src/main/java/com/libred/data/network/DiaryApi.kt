@@ -6,6 +6,7 @@ import com.libred.data.model.diary.DiaryAttachmentsRequest
 import com.libred.data.model.diary.DiaryInit
 import com.libred.data.model.diary.DiaryWeek
 import com.libred.data.model.diary.PastAssignment
+import com.libred.data.network.ApiConfig.DIARY_DOWNLOAD_ATTACHMENT
 import com.libred.data.network.ApiConfig.DIARY_GET_ASSIGNS
 import com.libred.data.network.ApiConfig.DIARY_GET_ATTACHMENTS
 import com.libred.data.network.ApiConfig.DIARY_INIT_URL
@@ -27,6 +28,12 @@ import io.ktor.http.contentType
 class DiaryApi(
     private val client: HttpClient,
 ) {
+    data class AttachmentDownload(
+        val bytes: ByteArray,
+        val contentType: String?,
+        val contentDisposition: String?,
+    )
+
     suspend fun getInit(at: String): DiaryInit =
         client
             .get(DIARY_INIT_URL) {
@@ -95,6 +102,24 @@ class DiaryApi(
                 diaryHeaders(at)
                 parameter("studentId", studentId)
             }.body()
+
+    suspend fun downloadAttachment(
+        at: String,
+        attachmentId: Int,
+    ): AttachmentDownload {
+        val response =
+            client.get(DIARY_DOWNLOAD_ATTACHMENT(attachmentId)) {
+                header("at", at)
+                header(HttpHeaders.Accept, "*/*")
+                header(HttpHeaders.Referrer, DIARY_PAGE_URL)
+            }
+
+        return AttachmentDownload(
+            bytes = response.body(),
+            contentType = response.headers[HttpHeaders.ContentType],
+            contentDisposition = response.headers[HttpHeaders.ContentDisposition],
+        )
+    }
 
     private fun HttpRequestBuilder.diaryHeaders(at: String) {
         header("at", at)
