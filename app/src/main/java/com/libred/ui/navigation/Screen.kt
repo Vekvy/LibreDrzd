@@ -16,6 +16,9 @@ sealed interface Screen {
     data object Diary : Screen
 
     @Serializable
+    data object Mail : Screen
+
+    @Serializable
     data object Settings : Screen
 
     @Serializable
@@ -23,6 +26,9 @@ sealed interface Screen {
 
     @Serializable
     data object Appearance : Screen
+
+    @Serializable
+    data object MailSettings : Screen
 
     @Serializable
     data object About : Screen

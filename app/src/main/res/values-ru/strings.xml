@@ -10,6 +10,12 @@
     <string name="sign_out_description">Выйти на этом устройстве</string>
     <string name="settings_appearance">Внешний вид</string>
     <string name="settings_appearance_description">Тема и цвета</string>
+    <string name="settings_mail">Почта</string>
+    <string name="settings_mail_description">Сколько писем загружать за раз</string>
+    <string name="settings_mail_loading">Загрузка писем</string>
+    <string name="settings_mail_page_size">Писем за раз</string>
+    <string name="settings_mail_page_size_description">Количество писем в одной загрузке</string>
+    <string name="mail_page_size_option">%1$d писем</string>
     <string name="settings_about">О приложении</string>
     <string name="settings_about_description">Версия и информация</string>
     <string name="settings_about_app_description">Дневник и расписание</string>
@@ -96,6 +102,7 @@
     <string name="error_no_students">К этому аккаунту не привязан ни один ученик</string>
     <string name="error_session_expired">Сессия истекла. Войдите снова.</string>
     <string name="error_diary_load_failed">Не удалось загрузить дневник. Попробуйте снова.</string>
+    <string name="error_mail_load_failed">Не удалось загрузить почту. Попробуйте снова.</string>
     <string name="error_assignment_load_failed">Не удалось загрузить задание. Попробуйте снова.</string>
     <string name="error_attachment_load_failed">Не удалось загрузить вложение. Попробуйте снова.</string>
     <string name="error_attachment_save_failed">Не удалось сохранить файл</string>
@@ -160,6 +167,10 @@
     <string name="mail">Почта</string>
     <string name="mail_description">Получайте и отправляйте письма</string>
     <string name="mail_action">Войти в почту</string>
+    <string name="mail_load_error">Не удалось загрузить почту</string>
+    <string name="mail_empty">Писем пока нет</string>
+    <string name="mail_no_subject">Без темы</string>
+    <string name="mail_unknown_sender">Неизвестный отправитель</string>
 
     <string name="monday">Понедельник</string>
     <string name="tuesday">Вторник</string>

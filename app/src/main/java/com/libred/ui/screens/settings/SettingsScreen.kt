@@ -43,6 +43,12 @@ internal enum class SettingsSection(
         icon = R.drawable.palette_fill,
         iconTone = SettingsIconTone.PEACH,
     ),
+    MAIL(
+        title = R.string.settings_mail,
+        description = R.string.settings_mail_description,
+        icon = R.drawable.stacked_email_fill,
+        iconTone = SettingsIconTone.YELLOW,
+    ),
     ABOUT(
         title = R.string.settings_about,
         description = R.string.settings_about_description,
@@ -53,7 +59,7 @@ internal enum class SettingsSection(
 
 private val settingsSectionGroups =
     listOf(
-        listOf(SettingsSection.ACCOUNT, SettingsSection.APPEARANCE),
+        listOf(SettingsSection.ACCOUNT, SettingsSection.APPEARANCE, SettingsSection.MAIL),
         listOf(SettingsSection.ABOUT),
     )
 
@@ -69,12 +75,14 @@ internal fun SettingsScreen(
     hue: Float,
     paletteStyle: PaletteStyle,
     materialStyle: MaterialStyle,
+    mailPageSize: Int,
     onThemeModeChange: (ThemeMode) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
     onHueChange: (Float) -> Unit,
     onHueChangeFinished: () -> Unit,
     onPaletteStyleChange: (PaletteStyle) -> Unit,
     onMaterialStyleChange: (MaterialStyle) -> Unit,
+    onMailPageSizeChange: (Int) -> Unit,
     onSectionClick: (SettingsSection) -> Unit,
     onSectionReplace: (SettingsSection) -> Unit,
     onBackClick: () -> Unit,
@@ -154,6 +162,13 @@ internal fun SettingsScreen(
                     onHueChangeFinished = onHueChangeFinished,
                     onPaletteStyleChange = onPaletteStyleChange,
                     onMaterialStyleChange = onMaterialStyleChange,
+                )
+            }
+
+            SettingsSection.MAIL -> {
+                MailSettingsContent(
+                    pageSize = mailPageSize,
+                    onPageSizeChange = onMailPageSizeChange,
                 )
             }
 

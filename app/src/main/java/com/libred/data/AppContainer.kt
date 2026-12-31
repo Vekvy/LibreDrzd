@@ -3,9 +3,11 @@ package com.libred.data
 import android.content.Context
 import com.libred.data.network.AuthApi
 import com.libred.data.network.DiaryApi
+import com.libred.data.network.MailApi
 import com.libred.data.network.createApiHttpClient
 import com.libred.data.repository.AuthRepository
 import com.libred.data.repository.DiaryRepository
+import com.libred.data.repository.MailRepository
 import com.libred.data.settings.SettingsRepository
 import com.libred.data.storage.AttachmentStore
 import com.libred.data.storage.EncryptedAuthStorage
@@ -21,8 +23,10 @@ class AppContainer(context: Context) {
 
     private val authApi = AuthApi(httpClient)
     private val diaryApi = DiaryApi(httpClient)
+    private val mailApi = MailApi(httpClient)
 
     val authRepository = AuthRepository(authApi, diaryApi, authStorage, cookiesStorage)
 
     val diaryRepository = DiaryRepository(diaryApi, authRepository)
+    val mailRepository = MailRepository(mailApi, authRepository)
 }

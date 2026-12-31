@@ -25,6 +25,9 @@ import com.libred.ui.screens.login.LoginScreen
 import com.libred.ui.screens.login.LoginViewModel
 import com.libred.ui.screens.login.LoginViewModelFactory
 import com.libred.ui.screens.login.SchoolSelectionScreen
+import com.libred.ui.screens.mail.MailScreen
+import com.libred.ui.screens.mail.MailViewModel
+import com.libred.ui.screens.mail.MailViewModelFactory
 import com.libred.ui.screens.settings.SettingsScreen
 import com.libred.ui.screens.settings.SettingsSection
 import com.libred.ui.screens.settings.isWideSettingsLayout
@@ -50,6 +53,11 @@ fun AppNavGraph(
     val diaryFactory =
         remember {
             DiaryViewModelFactory(container.diaryRepository, container.attachmentStore)
+        }
+
+    val mailFactory =
+        remember {
+            MailViewModelFactory(container.mailRepository, container.settingsRepository)
         }
 
     val loginViewModel: LoginViewModel = viewModel(factory = loginFactory)
@@ -160,6 +168,9 @@ fun AppNavGraph(
                 onDiaryClick = {
                     navController.navigate(Screen.Diary)
                 },
+                onMailClick = {
+                    navController.navigate(Screen.Mail)
+                },
                 onSettingsClick = {
                     navController.navigate(Screen.Settings)
                 },
@@ -197,6 +208,20 @@ fun AppNavGraph(
         composable<Screen.Appearance> {
             SettingsDestination(
                 section = SettingsSection.APPEARANCE,
+                accountAvailable = loginState.showHome,
+                navController = navController,
+                container = container,
+                themeMode = themeMode,
+                dynamicColor = dynamicColor,
+                hue = hue,
+                paletteStyle = paletteStyle,
+                materialStyle = materialStyle,
+            )
+        }
+
+        composable<Screen.MailSettings> {
+            SettingsDestination(
+                section = SettingsSection.MAIL,
                 accountAvailable = loginState.showHome,
                 navController = navController,
                 container = container,
@@ -257,6 +282,26 @@ fun AppNavGraph(
                 onAttachmentNoticeConsumed = diaryViewModel::consumeAttachmentNotice,
             )
         }
+
+        composable<Screen.Mail> { backStackEntry ->
+            val mailViewModel: MailViewModel =
+                viewModel(
+                    viewModelStoreOwner = backStackEntry,
+                    factory = mailFactory,
+                )
+
+            val state by mailViewModel.uiState.collectAsStateWithLifecycle()
+
+            MailScreen(
+                state = state,
+                onBackClick = {
+                    navController.popBackStack()
+                },
+                onRetry = mailViewModel::refresh,
+                onLoadMore = mailViewModel::loadNextPage,
+                onRetryLoadMore = mailViewModel::retryLoadMore,
+            )
+        }
     }
 }
 
@@ -274,6 +319,7 @@ private fun SettingsDestination(
 ) {
     val settingsRepository = container.settingsRepository
     val isWide = isWideSettingsLayout()
+    val mailPageSize by settingsRepository.mailPageSize.collectAsStateWithLifecycle()
 
     SettingsScreen(
         section = section,
@@ -286,12 +332,14 @@ private fun SettingsDestination(
         hue = hue,
         paletteStyle = paletteStyle,
         materialStyle = materialStyle,
+        mailPageSize = mailPageSize,
         onThemeModeChange = settingsRepository::setThemeMode,
         onDynamicColorChange = settingsRepository::setDynamicColor,
         onHueChange = settingsRepository::setHue,
         onHueChangeFinished = settingsRepository::commitHue,
         onPaletteStyleChange = settingsRepository::setPaletteStyle,
         onMaterialStyleChange = settingsRepository::setMaterialStyle,
+        onMailPageSizeChange = settingsRepository::setMailPageSize,
         onSectionClick = { target ->
             navController.navigateToSettingsSection(target)
         },
@@ -314,6 +362,7 @@ private fun NavHostController.navigateToSettingsSection(section: SettingsSection
     when (section) {
         SettingsSection.ACCOUNT -> navigate(Screen.Account)
         SettingsSection.APPEARANCE -> navigate(Screen.Appearance)
+        SettingsSection.MAIL -> navigate(Screen.MailSettings)
         SettingsSection.ABOUT -> navigate(Screen.About)
     }
 }
@@ -322,6 +371,7 @@ private fun NavHostController.replaceWithSettingsSection(section: SettingsSectio
     when (section) {
         SettingsSection.ACCOUNT -> navigateReplacingCurrent(Screen.Account)
         SettingsSection.APPEARANCE -> navigateReplacingCurrent(Screen.Appearance)
+        SettingsSection.MAIL -> navigateReplacingCurrent(Screen.MailSettings)
         SettingsSection.ABOUT -> navigateReplacingCurrent(Screen.About)
     }
 }

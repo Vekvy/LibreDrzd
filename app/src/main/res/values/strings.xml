@@ -11,6 +11,12 @@
     <string name="sign_out_description">Sign out on this device</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_appearance_description">Theme and colors</string>
+    <string name="settings_mail">Mail</string>
+    <string name="settings_mail_description">How many emails to load at a time</string>
+    <string name="settings_mail_loading">Mail loading</string>
+    <string name="settings_mail_page_size">Emails at a time</string>
+    <string name="settings_mail_page_size_description">Number of emails loaded at a time</string>
+    <string name="mail_page_size_option">%1$d emails</string>
     <string name="settings_about">About app</string>
     <string name="settings_about_description">Version and app info</string>
     <string name="settings_about_app_description">Diary and schedule</string>
@@ -97,6 +103,7 @@
     <string name="error_no_students">No students are linked to this account</string>
     <string name="error_session_expired">Session expired. Sign in again.</string>
     <string name="error_diary_load_failed">Could not load the diary. Try again.</string>
+    <string name="error_mail_load_failed">Could not load mail. Try again.</string>
     <string name="error_assignment_load_failed">Could not load the assignment. Try again.</string>
     <string name="error_attachment_load_failed">Could not load the attachment. Try again.</string>
     <string name="error_attachment_save_failed">Could not save the file</string>
@@ -161,6 +168,10 @@
     <string name="mail">Mail</string>
     <string name="mail_description">Receive and send mails</string>
     <string name="mail_action">Go to the mail</string>
+    <string name="mail_load_error">Could not load mail</string>
+    <string name="mail_empty">No messages yet</string>
+    <string name="mail_no_subject">No subject</string>
+    <string name="mail_unknown_sender">Unknown sender</string>
 
     <string name="monday">Monday</string>
     <string name="tuesday">Tuesday</string>

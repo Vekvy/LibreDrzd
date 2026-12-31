@@ -26,6 +26,9 @@ class SettingsRepository(
     private val _materialStyle = MutableStateFlow(readMaterialStyle())
     val materialStyle = _materialStyle.asStateFlow()
 
+    private val _mailPageSize = MutableStateFlow(readMailPageSize())
+    val mailPageSize = _mailPageSize.asStateFlow()
+
     fun setThemeMode(mode: ThemeMode) {
         prefs.edit { putString(THEME_MODE_KEY, mode.name) }
         _themeMode.value = mode
@@ -54,6 +57,12 @@ class SettingsRepository(
         _materialStyle.value = style
     }
 
+    fun setMailPageSize(count: Int) {
+        val normalized = MailPageSize.normalize(count)
+        prefs.edit { putInt(MAIL_PAGE_SIZE_KEY, normalized) }
+        _mailPageSize.value = normalized
+    }
+
     private fun readThemeMode(): ThemeMode =
         runCatching {
             ThemeMode.valueOf(prefs.getString(THEME_MODE_KEY, ThemeMode.SYSTEM.name).orEmpty())
@@ -76,6 +85,11 @@ class SettingsRepository(
             )
         }.getOrDefault(MaterialStyle.YEAR_2021)
 
+    private fun readMailPageSize(): Int =
+        MailPageSize.normalize(
+            prefs.getInt(MAIL_PAGE_SIZE_KEY, MailPageSize.DEFAULT),
+        )
+
     private companion object {
         const val PREFS_NAME = "libredrzd_settings"
         const val THEME_MODE_KEY = "theme_mode"
@@ -83,6 +97,7 @@ class SettingsRepository(
         const val HUE_KEY = "hue"
         const val PALETTE_STYLE_KEY = "palette_style"
         const val MATERIAL_STYLE_KEY = "material_style"
+        const val MAIL_PAGE_SIZE_KEY = "mail_page_size"
         const val DEFAULT_HUE = 275f
         const val MIN_HUE = 0f
         const val MAX_HUE = 360f

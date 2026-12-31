@@ -68,7 +68,6 @@ import androidx.compose.ui.unit.dp
 import com.libred.R
 import com.libred.ui.theme.SettingsIconTone
 import com.libred.ui.theme.googleSansFlex
-import kotlin.math.roundToInt
 
 enum class SettingsCardType {
     SINGLE,
@@ -536,6 +535,7 @@ fun SettingsSliderCard(
     onValueChangeFinished: () -> Unit = {},
     type: SettingsCardType = SettingsCardType.SINGLE,
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
+    steps: Int = 0,
     style: SettingsSliderStyle = SettingsSliderStyle.DEFAULT,
 ) {
     val sliderState = rememberSliderState(value = value, trackRange = valueRange)
@@ -589,9 +589,11 @@ fun SettingsSliderCard(
             when (style) {
                 SettingsSliderStyle.DEFAULT -> {
                     Slider(
-                        state = sliderState,
-                        onValueChange = handleValueChange,
+                        value = value,
+                        onValueChange = onValueChange,
                         onValueChangeFinished = onValueChangeFinished,
+                        valueRange = valueRange,
+                        steps = steps,
                         modifier =
                             Modifier
                                 .fillMaxWidth()
