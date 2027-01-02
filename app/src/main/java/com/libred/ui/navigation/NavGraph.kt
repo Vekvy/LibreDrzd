@@ -1,22 +1,19 @@
 package com.libred.ui.navigation
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
 import com.libred.data.AppContainer
 import com.libred.data.settings.MaterialStyle
 import com.libred.data.settings.PaletteStyle
 import com.libred.data.settings.ThemeMode
 import com.libred.ui.AppViewModel
+import com.libred.ui.animation.predictiveback.AospNavTransition
 import com.libred.ui.screens.diary.DiaryScreen
 import com.libred.ui.screens.diary.DiaryViewModel
 import com.libred.ui.screens.diary.DiaryViewModelFactory
@@ -31,6 +28,11 @@ import com.libred.ui.screens.mail.MailViewModelFactory
 import com.libred.ui.screens.settings.SettingsScreen
 import com.libred.ui.screens.settings.SettingsSection
 import com.libred.ui.screens.settings.isWideSettingsLayout
+import top.yukonga.miuix.kmp.nav.core.NavCornerClipMode
+import top.yukonga.miuix.kmp.nav.core.NavDisplay
+import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
+import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
+import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
 
 @Composable
 fun AppNavGraph(
@@ -40,10 +42,19 @@ fun AppNavGraph(
     paletteStyle: PaletteStyle,
     materialStyle: MaterialStyle,
 ) {
-    val navController = rememberNavController()
-
     val appViewModel: AppViewModel = viewModel()
     val container = appViewModel.container
+
+    val startDestination =
+        remember(container) {
+            if (container.authRepository.hasStoredAuth()) {
+                Screen.Home
+            } else {
+                Screen.SchoolSelection
+            }
+        }
+    val backStack = rememberNavBackStack<Screen>(startDestination)
+    val navigator = remember(backStack) { Navigator(backStack) }
 
     val loginFactory =
         remember {
@@ -63,35 +74,22 @@ fun AppNavGraph(
     val loginViewModel: LoginViewModel = viewModel(factory = loginFactory)
     val loginState by loginViewModel.uiState.collectAsStateWithLifecycle()
 
-    val currentBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentDestination = currentBackStackEntry?.destination
+    val currentScreen = navigator.current
 
-    LaunchedEffect(loginState.showHome, loginState.isRestoring, currentDestination) {
+    LaunchedEffect(loginState.showHome, loginState.isRestoring, currentScreen) {
         if (loginState.isRestoring) {
             return@LaunchedEffect
         }
 
         if (loginState.showHome) {
-            if (currentDestination?.hasRoute<Screen.SchoolSelection>() == true ||
-                currentDestination?.hasRoute<Screen.Login>() == true
-            ) {
-                navController.navigate(Screen.Home) {
-                    popUpTo(Screen.SchoolSelection) {
-                        inclusive = true
-                    }
-                    launchSingleTop = true
-                }
+            if (currentScreen == Screen.SchoolSelection || currentScreen == Screen.Login) {
+                navigator.resetTo(Screen.Home)
             }
             return@LaunchedEffect
         }
 
-        if (currentDestination?.hasRoute<Screen.Home>() == true) {
-            navController.navigate(Screen.SchoolSelection) {
-                popUpTo(Screen.Home) {
-                    inclusive = true
-                }
-                launchSingleTop = true
-            }
+        if (currentScreen == Screen.Home) {
+            navigator.resetTo(Screen.SchoolSelection)
         }
     }
 
@@ -99,38 +97,43 @@ fun AppNavGraph(
         container.authRepository.sessionExpired.collect { expired ->
             if (expired) {
                 loginViewModel.onSessionExpired()
-                val destination = navController.currentDestination
+                val activeScreen = navigator.current
                 val alreadyLoggedOut =
-                    destination?.hasRoute<Screen.SchoolSelection>() == true ||
-                        destination?.hasRoute<Screen.Login>() == true
+                    activeScreen == Screen.SchoolSelection || activeScreen == Screen.Login
                 if (!alreadyLoggedOut) {
-                    navController.navigate(Screen.SchoolSelection) {
-                        popUpTo(Screen.Home) {
-                            inclusive = true
-                        }
-                        launchSingleTop = true
-                    }
+                    navigator.resetTo(Screen.SchoolSelection)
                 }
                 container.authRepository.consumeSessionExpired()
             }
         }
     }
 
-    val startDestination =
-        remember(container) {
-            if (container.authRepository.hasStoredAuth()) {
-                Screen.Home
-            } else {
-                Screen.SchoolSelection
-            }
+    val systemCornerRadius = rememberNavSystemCornerRadius()
+    val backdropColor = MaterialTheme.colorScheme.surfaceContainer
+    val effects =
+        remember(systemCornerRadius, backdropColor) {
+            NavDisplayEffects(
+                enableCornerClip = true,
+                cornerClipRadius =
+                    if (systemCornerRadius <= 0.dp) {
+                        32.dp
+                    } else {
+                        systemCornerRadius
+                    },
+                cornerClipMode = NavCornerClipMode.All,
+                dimAmount = 0.5f,
+                backdropColor = backdropColor,
+                blockInputDuringTransition = false,
+            )
         }
 
-    // TODO: expressive animation
-    NavHost(
-        navController = navController,
-        startDestination = startDestination,
+    NavDisplay(
+        backStack = backStack,
+        onBack = { navigator.pop() },
+        transition = AospNavTransition,
+        effects = effects,
     ) {
-        composable<Screen.SchoolSelection> {
+        entry<Screen.SchoolSelection> {
             SchoolSelectionScreen(
                 state = loginState,
                 onSchoolExpandedChange = loginViewModel::onSchoolExpandedChange,
@@ -138,50 +141,38 @@ fun AppNavGraph(
                 onRetrySchool = loginViewModel::loadSchoolForm,
                 onContinueClick = {
                     if (loginState.canContinue) {
-                        navController.navigate(Screen.Login)
+                        navigator.push(Screen.Login)
                     }
                 },
-                onSettingsClick = {
-                    navController.navigate(Screen.Settings) {
-                        launchSingleTop = true
-                    }
-                },
+                onSettingsClick = { navigator.push(Screen.Settings) },
             )
         }
 
-        composable<Screen.Login> {
+        entry<Screen.Login> {
             LoginScreen(
                 state = loginState,
                 onLoginClick = loginViewModel::login,
-                onChangeSchoolClick = {
-                    navController.popBackStack()
-                },
+                onChangeSchoolClick = { navigator.pop() },
             )
         }
 
-        composable<Screen.Home> {
+        entry<Screen.Home> {
             HomeScreen(
                 restoreError = loginState.restoreError,
                 isRestoring = loginState.isRestoring,
                 actionsEnabled = loginState.homeActionsEnabled,
                 onRetryRestore = loginViewModel::retryRestore,
-                onDiaryClick = {
-                    navController.navigate(Screen.Diary)
-                },
-                onMailClick = {
-                    navController.navigate(Screen.Mail)
-                },
-                onSettingsClick = {
-                    navController.navigate(Screen.Settings)
-                },
+                onDiaryClick = { navigator.push(Screen.Diary) },
+                onMailClick = { navigator.push(Screen.Mail) },
+                onSettingsClick = { navigator.push(Screen.Settings) },
             )
         }
 
-        composable<Screen.Settings> {
+        entry<Screen.Settings> {
             SettingsDestination(
                 section = null,
                 accountAvailable = loginState.showHome,
-                navController = navController,
+                navigator = navigator,
                 container = container,
                 themeMode = themeMode,
                 dynamicColor = dynamicColor,
@@ -191,11 +182,11 @@ fun AppNavGraph(
             )
         }
 
-        composable<Screen.Account> {
+        entry<Screen.Account> {
             SettingsDestination(
                 section = SettingsSection.ACCOUNT,
                 accountAvailable = loginState.showHome,
-                navController = navController,
+                navigator = navigator,
                 container = container,
                 themeMode = themeMode,
                 dynamicColor = dynamicColor,
@@ -205,11 +196,11 @@ fun AppNavGraph(
             )
         }
 
-        composable<Screen.Appearance> {
+        entry<Screen.Appearance> {
             SettingsDestination(
                 section = SettingsSection.APPEARANCE,
                 accountAvailable = loginState.showHome,
-                navController = navController,
+                navigator = navigator,
                 container = container,
                 themeMode = themeMode,
                 dynamicColor = dynamicColor,
@@ -219,11 +210,11 @@ fun AppNavGraph(
             )
         }
 
-        composable<Screen.MailSettings> {
+        entry<Screen.MailSettings> {
             SettingsDestination(
                 section = SettingsSection.MAIL,
                 accountAvailable = loginState.showHome,
-                navController = navController,
+                navigator = navigator,
                 container = container,
                 themeMode = themeMode,
                 dynamicColor = dynamicColor,
@@ -233,11 +224,11 @@ fun AppNavGraph(
             )
         }
 
-        composable<Screen.About> {
+        entry<Screen.About> {
             SettingsDestination(
                 section = SettingsSection.ABOUT,
                 accountAvailable = loginState.showHome,
-                navController = navController,
+                navigator = navigator,
                 container = container,
                 themeMode = themeMode,
                 dynamicColor = dynamicColor,
@@ -247,20 +238,13 @@ fun AppNavGraph(
             )
         }
 
-        composable<Screen.Diary> { backStackEntry ->
-            val diaryViewModel: DiaryViewModel =
-                viewModel(
-                    viewModelStoreOwner = backStackEntry,
-                    factory = diaryFactory,
-                )
-
+        entry<Screen.Diary> {
+            val diaryViewModel: DiaryViewModel = viewModel(factory = diaryFactory)
             val state by diaryViewModel.uiState.collectAsStateWithLifecycle()
 
             DiaryScreen(
                 state = state,
-                onBackClick = {
-                    navController.popBackStack()
-                },
+                onBackClick = { navigator.pop() },
                 onRetry = diaryViewModel::refresh,
                 onPreviousWeekClick = diaryViewModel::previousWeek,
                 onCurrentWeekClick = diaryViewModel::goToCurrentWeek,
@@ -283,20 +267,13 @@ fun AppNavGraph(
             )
         }
 
-        composable<Screen.Mail> { backStackEntry ->
-            val mailViewModel: MailViewModel =
-                viewModel(
-                    viewModelStoreOwner = backStackEntry,
-                    factory = mailFactory,
-                )
-
+        entry<Screen.Mail> {
+            val mailViewModel: MailViewModel = viewModel(factory = mailFactory)
             val state by mailViewModel.uiState.collectAsStateWithLifecycle()
 
             MailScreen(
                 state = state,
-                onBackClick = {
-                    navController.popBackStack()
-                },
+                onBackClick = { navigator.pop() },
                 onRetry = mailViewModel::refresh,
                 onLoadMore = mailViewModel::loadNextPage,
                 onRetryLoadMore = mailViewModel::retryLoadMore,
@@ -309,7 +286,7 @@ fun AppNavGraph(
 private fun SettingsDestination(
     section: SettingsSection?,
     accountAvailable: Boolean,
-    navController: NavHostController,
+    navigator: Navigator,
     container: AppContainer,
     themeMode: ThemeMode,
     dynamicColor: Boolean,
@@ -340,53 +317,24 @@ private fun SettingsDestination(
         onPaletteStyleChange = settingsRepository::setPaletteStyle,
         onMaterialStyleChange = settingsRepository::setMaterialStyle,
         onMailPageSizeChange = settingsRepository::setMailPageSize,
-        onSectionClick = { target ->
-            navController.navigateToSettingsSection(target)
-        },
-        onSectionReplace = { target ->
-            navController.replaceWithSettingsSection(target)
-        },
+        onSectionClick = { target -> navigator.push(target.toScreen()) },
+        onSectionReplace = { target -> navigator.replace(target.toScreen()) },
         onBackClick = {
             if (isWide) {
-                if (!navController.popBackStack(Screen.Home, inclusive = false)) {
-                    navController.popBackStack()
+                if (!navigator.popTo(Screen.Home)) {
+                    navigator.pop()
                 }
             } else {
-                navController.popBackStack()
+                navigator.pop()
             }
         },
     )
 }
 
-private fun NavHostController.navigateToSettingsSection(section: SettingsSection) {
-    when (section) {
-        SettingsSection.ACCOUNT -> navigate(Screen.Account)
-        SettingsSection.APPEARANCE -> navigate(Screen.Appearance)
-        SettingsSection.MAIL -> navigate(Screen.MailSettings)
-        SettingsSection.ABOUT -> navigate(Screen.About)
+private fun SettingsSection.toScreen(): Screen =
+    when (this) {
+        SettingsSection.ACCOUNT -> Screen.Account
+        SettingsSection.APPEARANCE -> Screen.Appearance
+        SettingsSection.MAIL -> Screen.MailSettings
+        SettingsSection.ABOUT -> Screen.About
     }
-}
-
-private fun NavHostController.replaceWithSettingsSection(section: SettingsSection) {
-    when (section) {
-        SettingsSection.ACCOUNT -> navigateReplacingCurrent(Screen.Account)
-        SettingsSection.APPEARANCE -> navigateReplacingCurrent(Screen.Appearance)
-        SettingsSection.MAIL -> navigateReplacingCurrent(Screen.MailSettings)
-        SettingsSection.ABOUT -> navigateReplacingCurrent(Screen.About)
-    }
-}
-
-private inline fun <reified T : Any> NavHostController.navigateReplacingCurrent(route: T) {
-    val currentDestinationId = currentDestination?.id
-
-    if (currentDestinationId == null) {
-        navigate(route)
-    } else {
-        navigate(route) {
-            popUpTo(currentDestinationId) {
-                inclusive = true
-            }
-            launchSingleTop = true
-        }
-    }
-}

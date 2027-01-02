@@ -1,8 +1,10 @@
 package com.libred.ui.navigation
 
 import kotlinx.serialization.Serializable
+import top.yukonga.miuix.kmp.nav.core.NavKey
 
-sealed interface Screen {
+@Serializable
+sealed interface Screen : NavKey {
     @Serializable
     data object SchoolSelection : Screen
 
